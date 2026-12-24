@@ -1,14 +1,164 @@
 <!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8"><title>Ritmo</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<link rel="stylesheet" href="font/font.css"><link rel="apple-touch-icon" href="icona.png"><link rel="icon" href="icona.png">
-<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-rows:auto 1fr 1fr auto;color:#1d1a26;font:600 18px/1.4 Nunito,system-ui,sans-serif}
-h1,b{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;line-height:1.05}h1{font-size:clamp(34px,9vw,52px);margin:0;padding:26px 24px}
-a{display:grid;align-content:center;gap:8px;padding:24px;color:inherit;text-decoration:none}b{font-size:clamp(38px,11vw,64px)}a:focus-visible{outline:5px solid #1d1a26;outline-offset:-9px}
-.g{background:#29a9ea}.v{background:#ffc51f}.p{font-weight:800;text-decoration:underline;padding:20px 24px}span{max-width:32ch}</style></head><body>
-<h1>Il ritmo nel corpo</h1>
-<a class="v" href="gioco/?livello=1"><b>Con la voce</b><span>Livello 1: di' le sillabe a tempo.</span></a>
-<a class="g" href="gioco/"><b>Con le dita</b><span>Livello 2: quattro tasti da suonare a tempo.</span></a>
-<a class="p" href="voce/">Per i grandi: prova del microfono <small class="versione" style="font-size:12px;font-weight:600;opacity:.75;float:right"></small></a>
-<script src="gioco/motore.js?v=0.02"></script>
+<html lang="it"><head><meta charset="utf-8">
+<title>Il Ritmo nel Corpo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="font/font.css">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icona.png">
+<link rel="icon" href="icona.png">
+<style>
+:root{color-scheme:light;--ink:#1d1a26;--pum:#ec3b3b;--ta:#ffc51f;--ci:#29a9ea;--za:#9a5be0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#fff;color:var(--ink);font:500 17px/1.450 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+h1,h2,b,em,#parola,.grande{font-weight:800;font-style:normal;letter-spacing:-.01em}
+h1{font-size:clamp(34px,9vw,52px);line-height:1.050;margin:0}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+button:disabled{cursor:default;opacity:.45}
+.grande{background:var(--ink);color:#fff;font-size:26px;border-radius:18px;padding:14px 34px;min-height:60px}
+.piano{background:#ece9f2;border-radius:14px;padding:10px 18px;min-height:48px;font-weight:800}
+.PUM{background:var(--pum)}.TA{background:var(--ta)}.CI{background:var(--ci)}.ZA{background:var(--za)}
+em.PUM,em.CI,em.ZA{color:#fff}
+.stelle{display:inline-flex;gap:3px;align-items:center}.stelle svg{width:22px;fill:#d9d5e2}.stelle .piena{fill:#ff9d00}
+.pagina{max-width:640px;margin:0 auto;padding:18px 18px 40px}
+.testa{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+
+.versione{font-size:12px;opacity:.75;margin-inline-start:8px}
+#home{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
+.testata{display:flex;align-items:center;gap:12px;padding:18px 20px}.testata .logo{width:52px;height:52px}.testata h1{font-size:clamp(25px,7.200vw,42px);letter-spacing:-.02em}
+.porta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:16px 24px;text-align:start;font-size:18px;line-height:1.350}.porta:focus-visible{outline-offset:-9px}
+.porta>span>*{display:block}.porta b{font-size:clamp(34px,10vw,60px);letter-spacing:-.025em;line-height:1}.porta strong{font-size:clamp(23px,6.400vw,34px);font-weight:700;margin:4px 0 8px}
+.porta svg{width:clamp(92px,29vw,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
+#home .versione{padding:10px 24px;margin:0}
+#inizio{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#inizio header{padding:14px 16px 12px;width:100%;max-width:760px;margin:auto}
+#inizio p{margin:10px 0 0;max-width:44ch}
+.barra{display:flex;align-items:center;gap:10px}.logo{width:46px;height:46px;flex:none}.marca{flex:1}
+.marca h1{font-size:clamp(19px,5.600vw,30px);letter-spacing:-.02em}.marca span{display:block;font-weight:600;font-size:15px;line-height:1.300}
+.icona{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;color:var(--ink)}.icona:hover{background:#ece9f2}
+.icona svg{width:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#palco{position:relative;min-height:0}
+#via{position:absolute;left:50%;top:50%;translate:-50% -50%;width:clamp(112px,32vw,170px);aspect-ratio:1;border-radius:50%;background:#fff;color:var(--ink);font-weight:800;font-size:clamp(25px,7.500vw,38px);letter-spacing:-.02em}
+#via:active{scale:.95}
+.riga{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.quattro{display:grid;grid-template:1fr 1fr/1fr 1fr;height:100%;min-height:0}
+.tasto{position:relative;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:2px;width:100%;height:100%;border-radius:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tasto svg{position:relative;height:min(13vh,24vw,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.tasto .suola{fill:var(--ink)}.tasto .lacci{fill:none}
+.tasto b{position:relative;font-size:clamp(28px,8vw,48px);line-height:1;color:var(--ink);pointer-events:none}
+.cerchio{position:absolute;inset:50% auto auto 50%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:#fff;opacity:.0;transform:scale(0);pointer-events:none}
+#tasti .cerchio{width:min(46vw,34vh);height:min(46vw,34vh);margin:calc(min(46vw,34vh)/-2);opacity:.42}
+.tasto.acceso{box-shadow:inset 0 0 0 10px #fff}
+.tasto.giu svg,.tasto.giu b{transform:scale(1.140)}
+.tasto.fuori,.tasto.attesa{background:#dcd8e4}.tasto.fuori svg,.tasto.fuori b{opacity:.3}.tasto.attesa svg,.tasto.attesa b{opacity:.45}
+.tasto.errore{background:#8b8794}
+
+.seq{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;min-height:60px;border-bottom:2px solid #ece9f2;text-align:start}
+.tessere,#titoloSeq{display:flex;flex-wrap:wrap;gap:6px}
+.tessere em{font-size:20px;padding:5px 11px;border-radius:10px}
+#lista h2{font-size:24px;margin:22px 0 4px}
+#titoloSeq em{font-size:clamp(30px,9vw,46px);padding:8px 18px;border-radius:16px}
+#velocita{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 8px}
+#velocita button{background:#ece9f2;border-radius:18px;padding:12px 4px;display:grid;justify-items:center;min-height:112px}
+#velocita b{font-size:34px;line-height:1.100}#velocita [aria-pressed=true]{background:var(--ink);color:#fff}
+
+#silenzio .pagina{min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px}#silenzio .testa{position:absolute;top:18px;left:18px}
+#silenzio h1{font-size:clamp(60px,20vw,110px)}#silenzio p{margin:0;font-size:20px;max-width:24ch}
+#silenzioBarra{width:min(80vw,420px);height:18px;border-radius:9px;background:#ece9f2;overflow:hidden}#silenzioBarra i{display:block;height:100%;background:var(--ta);transform:scaleX(0);transform-origin:0 0}#silenzioBarra.va i{transform:none;transition:transform 8.4s linear}
+#gioco{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#alto{position:relative;padding:8px 0 12px}
+#alto .testa{margin:0;padding:0 12px;height:52px}
+#parola{font-size:clamp(24px,7vw,36px);line-height:1;text-align:center;flex:1}
+#parola.no{color:#6d6878}#parola.si{color:#14803c}
+#pista{position:relative;height:128px;background:var(--ink);padding:56px 8px 10px}
+#celle{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:100%;max-width:560px;margin:auto}
+#celle em{position:relative;margin:0 4px;display:grid;place-items:center;font-size:clamp(20px,6vw,28px);border-radius:14px;opacity:.5}
+#celle em.ora{opacity:1}#celle em[data-esito]{opacity:.28}
+#celle em[data-esito=perfetto],#celle em[data-esito=buono]{opacity:1;background:#fff;color:var(--ink)}
+#celle em[data-esito=perfetto]{box-shadow:0 0 0 4px #ffd84d}
+#palla{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;will-change:transform}
+.tasto .scintilla{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;fill:#fff;stroke:none}
+.anello{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;border:8px solid #fff;pointer-events:none;opacity:0}
+#binario{height:8px;background:#ece9f2}#avanti{height:100%;background:#ff9d00;transform-origin:0 0;transform:scaleX(0)}
+
+#esito .pagina{display:grid;justify-items:center;text-align:center;gap:12px}
+#esito .testa{justify-self:stretch}
+#esitoStelle svg{width:clamp(76px,24vw,120px)}#esitoPunti{font-size:40px;line-height:1;background:none;color:var(--ink);padding:0;min-height:0}
+#esito p{margin:0}.bottoni{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+#misure{justify-self:stretch;text-align:start;border-top:2px solid #ece9f2;margin-top:18px;padding-top:14px}
+#barre{display:flex;height:120px;align-items:center;gap:2px;margin:10px 0;background:linear-gradient(#0000 33%,#e2f4e7 33% 67%,#0000 67%)}
+#barre i{flex:1;height:10px;border-radius:3px;background:#14803c;transform:translateY(calc(var(--y)*55px))}
+#barre i.sbagliato,#barre i.presto,#barre i.tardi{background:#6d6878}#barre i.saltato{background:#d9d5e2}
+#testoCsv{width:100%;height:120px;font-size:16px}
+.voce{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:2px solid #ece9f2;min-height:60px}
+.voce small{display:block;font-size:14px}.voce input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--ink)}
+select{font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--ink);background:#fff}
+input[type=range]{width:100%;accent-color:var(--ink);height:44px}
+@media(min-aspect-ratio:1/1){.tasto{grid-auto-flow:column;align-items:center;gap:20px}}
+@media(prefers-reduced-motion:reduce){.tasto.giu svg,.tasto.giu b{transform:none}}
+</style></head><body>
+
+<main id="home">
+  <div class="testata"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="u"><rect width="48" height="48" rx="13"/></clipPath><g clip-path="url(#u)"><path fill="#ffc51f" d="M0 0h24v24H0z"/><path fill="#29a9ea" d="M24 0h24v24H24z"/><path fill="#9a5be0" d="M0 24h24v24H0z"/><path fill="#ec3b3b" d="M24 24h24v24H24z"/></g><circle cx="24" cy="24" r="9.5" fill="#fff"/></svg><h1>Il Ritmo nel Corpo</h1></div>
+  <button class="porta TA" id="vaiVoce"><span><b>Livello 1</b><strong>Voce</strong><span>Di' le sillabe a tempo.</span></span><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50q12-22 24-22 6 0 10 5 4-5 10-5 12 0 24 22-14 25-34 25T8 50z"/><path d="M8 50q34-9 68 0-14 13-34 13T8 50z" fill="#1d1a26"/><path d="M82 34q7 16 0 32M91 26q11 24 0 48" fill="none"/></svg></button>
+  <button class="porta CI" id="vaiDita"><span><b>Livello 2</b><strong>Dita</strong><span>Quattro tasti da suonare a tempo.</span></span><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 32a18 18 0 1 1 36 0M35 32a10 10 0 1 1 20 0" fill="none"/><path d="M39 62V26q0-6 6-6t6 6v24l22 5q8 2 7 10l-3 17q-2 12-14 12H48q-8 0-12-7L23 68q-3-6 2-8 5-2 9 2z"/></svg></button>
+  <small class="versione"></small>
+</main>
+
+<main id="inizio" hidden>
+  <header>
+    <div class="barra"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="t"><rect width="48" height="48" rx="13"/></clipPath><g clip-path="url(#t)"><path fill="#ffc51f" d="M0 0h24v24H0z"/><path fill="#29a9ea" d="M24 0h24v24H24z"/><path fill="#9a5be0" d="M0 24h24v24H0z"/><path fill="#ec3b3b" d="M24 24h24v24H24z"/></g><circle cx="24" cy="24" r="9.5" fill="#fff"/></svg><div class="marca"><h1>Il Ritmo nel Corpo</h1><span id="livello">Livello 2: Dita</span></div>
+      <button class="icona" id="casa" aria-label="Torna all'inizio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></svg></button><button class="icona" id="apriOpzioni" aria-label="Impostazioni per i grandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+    <p id="sottotitolo">Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.</p>
+  </header>
+  <div id="palco"><div class="quattro" id="poster"></div><button id="via">Gioca</button></div>
+</main>
+
+<main id="scelta" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button><b class="grande" style="background:none;color:inherit;padding:0"><span id="punti">0</span> punti</b></div>
+  <h1>Scegli la sequenza</h1><div id="lista"></div></div></main>
+
+<main id="pronti" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button><button class="piano" id="leggi">Leggimelo</button></div>
+  <div id="titoloSeq"></div>
+  <p id="istruzioni">Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la pallina cade sulla sua sillaba.</p>
+  <div id="velocita"></div><p id="aiutoV"></p>
+  <button class="grande" id="gioca">Gioca</button></div></main>
+
+<main id="silenzio" hidden><div class="pagina"><div class="testa"><button class="piano" id="lascia">Indietro</button></div>
+  <h1 id="silenzioTitolo"></h1><p id="silenzioTesto" role="status"></p><div id="silenzioBarra"><i></i></div></div></main>
+
+<main id="gioco" hidden>
+  <div id="alto"><div class="testa"><button class="piano" id="esci">Esci</button><div id="parola" aria-live="off"></div><span style="width:66px"></span></div>
+    <div id="pista"><div id="celle"></div><i id="palla"></i></div><div id="binario"><div id="avanti"></div></div></div>
+  <div class="quattro" id="tasti"></div></main>
+
+<main id="esito" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Sequenze</button></div>
+  <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
+  <p id="esitoConti"></p><p id="novita" style="font-weight:800"></p>
+  <p id="aiutoVoce" hidden>Ti ho sentito poco. La prossima volta riascolto la stanza: resta in silenzio finché la riga si riempie, poi parla forte.</p>
+  <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva">Avanti</button></div>
+  <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
+
+<main id="opzioni" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button></div><h1>Per i grandi</h1>
+  <label class="voce"><span>Mancino<small>Scambia destra e sinistra</small></span><input type="checkbox" id="mancino"></label>
+  <label class="voce"><span>Apri tutto<small>Tutte le sequenze e le velocità, per provare</small></span><input type="checkbox" id="tutto"></label>
+  <label class="voce"><span>Mostra le misure<small id="aiutoMisure">Anticipo e ritardo di ogni tocco a fine partita</small></span><input type="checkbox" id="prove"></label>
+  <label class="voce soloVoce"><span>Volume della base<small>Piano, se il telefono perde molte sillabe</small></span><select id="volumeVoce"><option value="1">Forte</option><option value="0.3">Piano</option></select></label>
+  <label class="voce soloDita"><span>Base</span><select id="base"><option value="musica">Musica</option><option value="metronomo">Solo metronomo</option></select></label>
+  <div class="soloDita" style="padding:14px 0;border-bottom:2px solid #ece9f2"><b>Ritardo del telefono: <span id="ritardoN"></span></b>
+    <p>Se il gioco dice sempre "tardi" anche a chi va a tempo, regola qui. Con le cuffie Bluetooth va rifatto.</p>
+    <div class="riga"><button class="piano" id="regola">Avvia i colpi</button><button class="grande" id="regTocca" disabled>Tocca</button></div><p id="regTesto"></p>
+    <input type="range" id="ritardo" min="-150" max="350" step="5" aria-label="Ritardo in millisecondi"></div>
+  <p class="soloVoce"><a href="voce/">Prova del microfono</a>, solo per controllare un telefono che sente male.</p>
+  <p>Se non senti niente, alza il volume e togli il silenzioso.</p>
+  <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
+  <button class="piano" id="azzera">Cancella punti e stelle</button> <small class="versione"></small></div></main>
+
+<script src="motore.js?v=0.03"></script><script src="orecchio.js?v=0.03"></script><script src="gioco.js?v=0.03"></script>
 </body></html>

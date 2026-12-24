@@ -4,7 +4,7 @@ const Orecchio = {
   flusso: null, nodo: null, sorgente: null, tara: null, campioni: null, suVoce: null, forte: -9, ultimo: -9,
 
   async accendi() {
-    const c = Motore.ctx, vivo = this.flusso?.getAudioTracks()[0].readyState === 'live';
+    const c = Motore.ctx, traccia = this.flusso?.getAudioTracks()[0], vivo = traccia?.readyState === 'live' && !traccia.muted;
     if (vivo && this.nodo?.context === c) return;
     if (!vivo) {
       this.spegni();
@@ -14,7 +14,7 @@ const Orecchio = {
     this.sorgente = c.createMediaStreamSource(this.flusso);
     const muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
     try {
-      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.02'); this.modulo = c; }
+      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.03'); this.modulo = c; }
       this.nodo = new AudioWorkletNode(c, 'orecchio'); this.nodo.port.onmessage = e => this.arrivo(e.data);
     } catch (e) { // telefoni senza AudioWorklet
       this.nodo = c.createScriptProcessor(256, 2, 1);
@@ -52,7 +52,7 @@ const Orecchio = {
   async taratura(volume, giroNoto, continua, disturbo) {
     const c = Motore.ctx, quantile = (v, q) => { const a = [...v].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : 0; };
     const max = v => v.reduce((a, x) => Math.max(a, x), 0);
-    const attesa = async s => { await new Promise(r => setTimeout(r, s * 1000)); if (!continua()) throw new Error('uscita'); if (this.campioni && !this.campioni.length) { this.spegni(); Motore.daRifare = true; throw new Error('microfono fermo'); } };
+    const attesa = async s => { for (const fine = performance.now() + s * 1000; performance.now() < fine;) { await new Promise(r => setTimeout(r, Math.min(100, Math.max(0, fine - performance.now())))); if (!continua()) throw new Error('uscita'); } if (this.campioni && !this.campioni.length) { this.spegni(); Motore.daRifare = true; throw new Error('microfono fermo'); } };
     const picchi = (t0, passo, n) => Array.from({ length: n }, (_, i) => max(this.campioni.filter(x => x[0] >= t0 + i * passo && x[0] < t0 + (i + 1) * passo).map(x => x[1])));
     // Voce sopra il fondo: pochi momenti molto piu' forti degli altri.
     const parla = (alto, basso) => alto > .006 && alto > basso * 4;

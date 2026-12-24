@@ -6,10 +6,12 @@ const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
 
 // ---------- dati salvati sul telefono ----------
 // Livello 1: si dicono le sillabe. Livello 2: si suonano con le dita.
-const VOCE = new URLSearchParams(location.search).get('livello') === '1';
-const CHIAVE = VOCE ? 'ritmo-nel-corpo-l1' : 'ritmo-nel-corpo-l2';
-let dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
-try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
+let VOCE = false, CHIAVE = '', dati = {};
+function carica() {
+  CHIAVE = VOCE ? 'ritmo-nel-corpo-l1' : 'ritmo-nel-corpo-l2';
+  dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
+  try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
+}
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch (e) {} };
 const ris = (i, v) => dati.risultati[SEQUENZE[i].id + '-' + v];
 const aperta = i => dati.tutto || i === 0 || VELOCITA.some(v => ris(i - 1, v)?.stelle >= 2);
@@ -68,14 +70,15 @@ let pressioni = [];
 let avvio = false;
 async function gioca() {
   if (avvio) return; avvio = true;
-  try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce()) return; } catch (e) { prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
+  try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce()) return; } catch (e) { if (e.message === 'uscita') return; prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
   chiudi();
   gara = Motore.programma(SEQUENZE[scelta], bpm, VOCE ? { base: 'voce', volume: dati.volumeVoce, ascolto: 2 } : { base: dati.base, ascolto: 2, melodia: 1.6 });
   if (VOCE) { Orecchio.campioni = []; Orecchio.ascolta(sentiVoce); }
   for (const el of $('tasti').children) { el.classList.remove('acceso', 'attesa'); el.classList.toggle('fuori', !gara.seq.sillabe.includes(el.dataset.s)); }
   gara.extra = 0; gara.serie = 0;
-  $('nastro').innerHTML = gara.note.map(n => `<em class="${n.s}">${n.s}</em>`).join('');
-  gara.el = [...$('nastro').children];
+  // Una battuta sola, sempre ferma: le ripetizioni la ripercorrono da capo.
+  $('celle').innerHTML = Array.from({ length: gara.battuta }, (_, i) => { const s = gara.seq.sillabe[i % gara.seq.sillabe.length]; return `<em class="${s}">${s}</em>`; }).join('');
+  gara.el = [...$('celle').children]; gara.centri = null;
   $('parola').textContent = ''; $('avanti').style.transform = 'scaleX(0)';
   mostra('gioco'); cancelAnimationFrame(raf); raf = requestAnimationFrame(fotogramma);
 }
@@ -93,7 +96,7 @@ async function preparaVoce() {
   return true;
 }
 function erroreVoce(e) {
-  return e.message === 'uscita' ? '' : e.name === 'NotAllowedError' ? 'Il microfono è spento per questa pagina. Chiedi a un grande di consentirlo nelle impostazioni del browser.'
+  return e.name === 'NotAllowedError' ? 'Il microfono è spento per questa pagina. Chiedi a un grande di consentirlo nelle impostazioni del browser.'
     : e.name === 'NotFoundError' ? 'Non trovo un microfono su questo dispositivo.' : 'Il microfono si era fermato. Tocca di nuovo Gioca.';
 }
 // Conta il tempo, non quale sillaba. Un suono fuori tempo resta in sospeso: puo' essere un rumore,
@@ -124,8 +127,40 @@ function di(testo, tipo) {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) p.animate?.([{ transform: 'scale(.7)' }, { transform: 'scale(1.080)' }, { transform: 'scale(1)' }], 180);
 }
 function chiudiNota(n, esito, scarto) {
-  n.esito = esito; n.scarto = scarto; gara.el[n.i].dataset.esito = esito;
+  n.esito = esito; n.scarto = scarto; if (Math.floor(n.i / gara.battuta) === Math.floor((gara.pulita || 0) / gara.battuta)) gara.el[n.i % gara.battuta].dataset.esito = esito;
+  if (PUNTI[esito]) festa(n.s, esito === 'perfetto');
   if (PUNTI[esito]) gara.serie++; else gara.serie = 0;
+}
+// Ritmo giusto: un anello si apre dal tasto. Se e' perfetto, partono anche le stelle.
+const STELLA = '<path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/>';
+function festa(s, piena) {
+  const el = $('tasti').querySelector('.' + s); if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const vola = (nodo, passi, ms) => { el.append(nodo); nodo.animate(passi, { duration: ms, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => nodo.remove(); };
+  const a = document.createElement('i'); a.className = 'anello';
+  vola(a, [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${piena ? 4.5 : 3})`, opacity: 0 }], piena ? 480 : 380);
+  if (!piena) return;
+  const R = Math.min(el.clientWidth, el.clientHeight) * .55;
+  for (let i = 0; i < 8; i++) {
+    const v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), g = i / 8 * 2 * Math.PI + .4;
+    v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'scintilla'); v.innerHTML = STELLA;
+    vola(v, [{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(g) * R}px,${Math.sin(g) * R}px) scale(1) rotate(80deg)`, opacity: 1, offset: .7 }, { transform: `translate(${Math.cos(g) * R * 1.15}px,${Math.sin(g) * R * 1.15}px) scale(.2) rotate(120deg)`, opacity: 0 }], 620);
+  }
+}
+// La pallina tocca il centro di una sillaba esattamente sul battito, poi salta alla prossima.
+function pallina(g, t) {
+  if (!g.centri || g.largo !== $('pista').clientWidth) {
+    const p = $('pista').getBoundingClientRect(); g.largo = $('pista').clientWidth;
+    g.centri = g.el.map(e => { const r = e.getBoundingClientRect(); return r.left - p.left + r.width / 2; }); g.tetto = g.el[0].getBoundingClientRect().top - p.top - 13;
+  }
+  const conto = t >= g.inizioConto && t < g.inizio, u = (t - (t < g.inizioConto ? g.t0 : t < g.inizio ? g.inizioConto : g.inizio)) / g.b;
+  const k = Math.floor(u), f = u - k, m = g.battuta, N = g.note.length;
+  if (u < 0) { $('palla').style.transform = `translate(${g.centri[0]}px,${g.tetto - 28 * Math.min(1, -u)}px)`; return; }
+  // Nel conteggio rimbalza sul posto, sopra la prima sillaba.
+  const da = conto ? 0 : k % m, a = conto ? 0 : t < g.inizioConto ? (u >= 2 * m - 1 ? 0 : (k + 1) % m) : k + 1 >= N ? da : (k + 1) % m;
+  $('palla').style.transform = `translate(${g.centri[da] + (g.centri[a] - g.centri[da]) * f}px,${g.tetto - 28 * 4 * f * (1 - f)}px)`;
+  g.el.forEach((e, i) => e.classList.toggle('ora', !conto && t < g.fine && i === da && f < .6));
+  // Mezzo battito prima di arrivare, la sillaba torna pulita e pronta per il nuovo giro.
+  if (t >= g.inizio - g.b / 2) { const j = Math.round(u + (conto ? -m : 0)) + (f < .5 ? 1 : 0); if (j !== g.pulita && j < N && j >= 0) { g.pulita = j; if (j % m === 0) g.el.forEach((e, i) => { const x = g.note[j + i]?.esito; if (x) e.dataset.esito = x; else delete e.dataset.esito; }); } }
 }
 function premi(s, perf) {
   if (VOCE || !Motore.ctx || schermo !== 'gioco' || !gara) return;
@@ -147,9 +182,8 @@ function premi(s, perf) {
 }
 function fotogramma() {
   if (!gara) return;
-  const g = gara, t = Motore.sentito() - 0, W = $('pista').clientWidth, passo = Math.max(74, Math.min(120, W / 4.200)), ora = W * .24;
-  $('nastro').style.transform = `translateX(${ora - (t - g.inizio) / g.b * passo}px)`;
-  $('nastro').style.setProperty('--passo', passo + 'px');
+  const g = gara, t = Motore.sentito();
+  pallina(g, t);
   // Annuncio: ascolto, conteggio, poi gioco.
   if (t < g.inizioConto) {
     const k = Math.floor((t - g.t0) / g.b), s = k >= 0 ? g.seq.sillabe[k % g.seq.sillabe.length] : null;
@@ -242,7 +276,7 @@ addEventListener('keydown', e => {
   const s = Object.keys(SILLABE).find(s => SILLABE[s].riga === k[1] && (dati.mancino ? 1 - SILLABE[s].lato : SILLABE[s].lato) === k[0]);
   premi(s, e.timeStamp);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { chiudi(); prepara(scelta); } Orecchio.spegni(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { chiudi(); prepara(scelta); } });
 $('lascia').onclick = () => prepara(scelta);
 // I quattro colori della prima schermata suonano: servono anche a controllare il volume.
 $('poster').onclick = async e => {
@@ -257,21 +291,38 @@ $('piuVeloce').onclick = () => { bpm += 10; gioca(); };
 $('successiva').onclick = () => prepara(scelta + 1);
 $('esci').onclick = () => { chiudi(); prepara(scelta); };
 for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco })[schermo]();
-$('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('regTesto').textContent = ''; mostra('opzioni'); };
+$('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('volumeVoce').value = dati.volumeVoce; $('regTesto').textContent = ''; mostra('opzioni'); };
 for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
-$('volumeVoce').value = dati.volumeVoce; $('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
+$('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
 $('base').onchange = e => { dati.base = e.target.value; salva(); };
 $('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI(); };
 $('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
 $('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
 $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
-$('leggi').onclick = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('istruzioni').textContent); u.lang = 'it-IT'; u.rate = .95; speechSynthesis.speak(u); } catch (e) {} };
-if (VOCE) {
-  document.title = 'Il ritmo nel corpo, livello 1';
-  $('sottotitolo').textContent = 'Livello 1: di\' le sillabe a tempo con la voce. La voce non viene registrata.';
-  $('istruzioni').textContent = 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando entra nel riquadro bianco. Tieni il telefono vicino, senza cuffie.';
-  $('aiutoMisure').textContent = 'Anticipo e ritardo di ogni sillaba a fine partita';
+$('leggi').onclick = () => { try {
+  // Con l'audio impostato per il microfono, iPhone legge a volume bassissimo.
+  if (!Orecchio.flusso && navigator.audioSession) navigator.audioSession.type = 'playback';
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('istruzioni').textContent); u.lang = 'it-IT'; u.rate = .95; u.volume = 1; speechSynthesis.speak(u); } catch (e) {} };
+// Un livello si apre senza ricaricare la pagina: cosi' il microfono si chiede una volta per visita.
+function livello(n) {
+  VOCE = n === 1; carica();
+  $('livello').textContent = VOCE ? 'Livello 1: Voce' : 'Livello 2: Dita';
+  $('sottotitolo').textContent = VOCE ? 'Di\' le quattro sillabe a tempo. Tocca i colori per sentirle. La voce non viene registrata.' : 'Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.';
+  $('istruzioni').textContent = VOCE ? 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando la pallina la tocca. Tieni il telefono vicino, senza cuffie.'
+    : 'Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la pallina cade sulla sua sillaba.';
+  $('aiutoMisure').textContent = `Anticipo e ritardo di ogni ${VOCE ? 'sillaba' : 'tocco'} a fine partita`;
+  for (const e of document.querySelectorAll('.soloDita')) e.hidden = VOCE;
+  for (const e of document.querySelectorAll('.soloVoce')) e.hidden = !VOCE;
+  // Con il microfono acceso iPhone abbassa i suoni: nel livello 2 non serve.
+  if (!VOCE && Orecchio.flusso) { Orecchio.spegni(); Motore.daRifare = true; }
+  bpm = 70; scelta = 0; disponi(); mostra('inizio');
 }
-for (const e of document.querySelectorAll(VOCE ? '.soloDita' : '.soloVoce')) e.hidden = true;
-disponi(); mostra('inizio');
+$('vaiVoce').onclick = () => { history.pushState(1, ''); livello(1); };
+$('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); };
+$('casa').onclick = () => history.state ? history.back() : mostra('home');
+addEventListener('popstate', e => { chiudi(); e.state ? livello(e.state) : mostra('home'); });
+if (history.state) history.replaceState(null, '');
+const richiesto = +new URLSearchParams(location.search).get('livello');
+if (richiesto === 1 || richiesto === 2) livello(richiesto); else { livello(2); mostra('home'); }
+
 }

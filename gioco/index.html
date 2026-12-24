@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Il ritmo nel corpo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="../font/font.css">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../icona.png">
+<style>
+:root{color-scheme:light;--ink:#1d1a26;--pum:#ec3b3b;--ta:#ffc51f;--ci:#29a9ea;--za:#9a5be0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#fff;color:var(--ink);font:600 17px/1.450 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+h1,h2,b,em,#parola,.grande{font-family:"Lilita One","Arial Rounded MT Bold",Nunito,sans-serif;font-weight:400;font-style:normal}
+h1{font-size:clamp(34px,9vw,52px);line-height:1.050;margin:0}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+button:disabled{cursor:default;opacity:.45}
+.grande{background:var(--ink);color:#fff;font-size:26px;border-radius:18px;padding:14px 34px;min-height:60px}
+.piano{background:#ece9f2;border-radius:14px;padding:10px 18px;min-height:48px;font-weight:800}
+.PUM{background:var(--pum)}.TA{background:var(--ta)}.CI{background:var(--ci)}.ZA{background:var(--za)}
+em.PUM,em.CI,em.ZA{color:#fff}
+.stelle{display:inline-flex;gap:3px;align-items:center}.stelle svg{width:22px;fill:#d9d5e2}.stelle .piena{fill:#ff9d00}
+.pagina{max-width:640px;margin:0 auto;padding:18px 18px 40px}
+.testa{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+
+#inizio{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#inizio header{padding:22px 20px 20px;display:grid;gap:12px;justify-items:start;width:100%;max-width:760px;margin:auto}
+#inizio p{margin:0;max-width:36ch}
+.riga{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.quattro{display:grid;grid-template:1fr 1fr/1fr 1fr;height:100%;min-height:0}
+.tasto{position:relative;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:2px;width:100%;height:100%;border-radius:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tasto svg{position:relative;height:min(15vh,24vw,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.tasto .suola{fill:var(--ink)}.tasto .lacci{fill:none}
+.tasto b{position:relative;font-size:clamp(28px,8vw,48px);line-height:1;color:var(--ink);pointer-events:none}
+.cerchio{position:absolute;inset:50% auto auto 50%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:#fff;opacity:.0;transform:scale(0);pointer-events:none}
+#tasti .cerchio{width:min(46vw,34vh);height:min(46vw,34vh);margin:calc(min(46vw,34vh)/-2);opacity:.42}
+.tasto.acceso{box-shadow:inset 0 0 0 10px #fff}
+.tasto.giu svg,.tasto.giu b{transform:scale(1.140)}
+.tasto.fuori,.tasto.attesa{background:#dcd8e4}.tasto.fuori svg,.tasto.fuori b{opacity:.3}.tasto.attesa svg,.tasto.attesa b{opacity:.45}
+.tasto.errore{background:#8b8794}
+
+.seq{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;min-height:60px;border-bottom:2px solid #ece9f2;text-align:start}
+.tessere,#titoloSeq{display:flex;flex-wrap:wrap;gap:6px}
+.tessere em{font-size:20px;padding:5px 11px;border-radius:10px}
+#lista h2{font-size:24px;margin:22px 0 4px}
+#titoloSeq em{font-size:clamp(30px,9vw,46px);padding:8px 18px;border-radius:16px}
+#velocita{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 8px}
+#velocita button{background:#ece9f2;border-radius:18px;padding:12px 4px;display:grid;justify-items:center;min-height:112px}
+#velocita b{font-size:34px;line-height:1.100}#velocita [aria-pressed=true]{background:var(--ink);color:#fff}
+
+#gioco{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#alto{position:relative;padding:8px 0 12px}
+#alto .testa{margin:0;padding:0 12px;height:52px}
+#parola{font-size:clamp(24px,7vw,36px);line-height:1;text-align:center;flex:1}
+#parola.no{color:#6d6878}#parola.si{color:#14803c}
+#pista{position:relative;height:84px;overflow:hidden;background:var(--ink)}
+#pista::after{content:"";position:absolute;left:calc(24% - 40px);top:4px;width:80px;height:76px;border:5px solid #fff;border-radius:20px}
+#nastro{position:absolute;left:0;top:14px;display:flex;--passo:90px;will-change:transform}
+#nastro em{flex:none;width:58px;height:56px;margin-left:-29px;margin-inline-end:calc(var(--passo) - 29px);display:grid;place-items:center;font-size:23px;border-radius:14px}
+#nastro [data-esito]{opacity:.35}#nastro [data-esito=perfetto],#nastro [data-esito=buono]{opacity:1;background:#fff;color:var(--ink)}
+#binario{height:8px;background:#ece9f2}#avanti{height:100%;background:#ff9d00;transform-origin:0 0;transform:scaleX(0)}
+
+#esito .pagina{display:grid;justify-items:center;text-align:center;gap:12px}
+#esito .testa{justify-self:stretch}
+#esitoStelle svg{width:clamp(76px,24vw,120px)}#esitoPunti{font-size:40px;line-height:1;background:none;color:var(--ink);padding:0;min-height:0}
+#esito p{margin:0}.bottoni{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+#misure{justify-self:stretch;text-align:start;border-top:2px solid #ece9f2;margin-top:18px;padding-top:14px}
+#barre{display:flex;height:120px;align-items:center;gap:2px;margin:10px 0;background:linear-gradient(#0000 33%,#e2f4e7 33% 67%,#0000 67%)}
+#barre i{flex:1;height:10px;border-radius:3px;background:#14803c;transform:translateY(calc(var(--y)*55px))}
+#barre i.sbagliato,#barre i.presto,#barre i.tardi{background:#6d6878}#barre i.saltato{background:#d9d5e2}
+#testoCsv{width:100%;height:120px;font-size:16px}
+.voce{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:2px solid #ece9f2;min-height:60px}
+.voce small{display:block;font-size:14px}.voce input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--ink)}
+select{font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--ink);background:#fff}
+input[type=range]{width:100%;accent-color:var(--ink);height:44px}
+@media(min-aspect-ratio:1/1){.tasto{grid-auto-flow:column;align-items:center;gap:20px}}
+@media(prefers-reduced-motion:reduce){.tasto.giu svg,.tasto.giu b{transform:none}}
+</style></head><body>
+
+<main id="inizio">
+  <header><h1>Il ritmo nel corpo</h1>
+    <p>Livello 2: suona le sillabe a tempo con le dita. Tocca i colori per sentirli. Se non senti niente, alza il volume e togli il silenzioso.</p>
+    <div class="riga"><button class="grande" id="via">Scegli e gioca</button><button class="piano" id="apriOpzioni">Per i grandi</button><a href="../" style="color:inherit;padding:12px 4px">Torna all'inizio</a></div>
+  </header>
+  <div class="quattro" id="poster"></div>
+</main>
+
+<main id="scelta" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button><b class="grande" style="background:none;color:inherit;padding:0"><span id="punti">0</span> punti</b></div>
+  <h1>Scegli la sequenza</h1><div id="lista"></div></div></main>
+
+<main id="pronti" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button><button class="piano" id="leggi">Leggimelo</button></div>
+  <div id="titoloSeq"></div>
+  <p id="istruzioni">Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la sua sillaba entra nel riquadro bianco.</p>
+  <div id="velocita"></div><p id="aiutoV"></p>
+  <button class="grande" id="gioca">Gioca</button></div></main>
+
+<main id="gioco" hidden>
+  <div id="alto"><div class="testa"><button class="piano" id="esci">Esci</button><div id="parola" aria-live="off"></div><span style="width:66px"></span></div>
+    <div id="pista"><div id="nastro"></div></div><div id="binario"><div id="avanti"></div></div></div>
+  <div class="quattro" id="tasti"></div></main>
+
+<main id="esito" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Sequenze</button></div>
+  <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
+  <p id="esitoConti"></p><p id="novita" style="font-weight:800"></p>
+  <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva">Avanti</button></div>
+  <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
+
+<main id="opzioni" hidden><div class="pagina">
+  <div class="testa"><button class="piano indietro">Indietro</button></div><h1>Per i grandi</h1>
+  <label class="voce"><span>Mancino<small>Scambia destra e sinistra</small></span><input type="checkbox" id="mancino"></label>
+  <label class="voce"><span>Apri tutto<small>Tutte le sequenze e le velocità, per provare</small></span><input type="checkbox" id="tutto"></label>
+  <label class="voce"><span>Mostra le misure<small>Anticipo e ritardo di ogni tocco a fine partita</small></span><input type="checkbox" id="prove"></label>
+  <label class="voce"><span>Base</span><select id="base"><option value="musica">Musica</option><option value="metronomo">Solo metronomo</option></select></label>
+  <div style="padding:14px 0;border-bottom:2px solid #ece9f2"><b>Ritardo del telefono: <span id="ritardoN"></span></b>
+    <p>Se il gioco dice sempre "tardi" anche a chi va a tempo, regola qui. Con le cuffie Bluetooth va rifatto.</p>
+    <div class="riga"><button class="piano" id="regola">Avvia i colpi</button><button class="grande" id="regTocca" disabled>Tocca</button></div><p id="regTesto"></p>
+    <input type="range" id="ritardo" min="-150" max="350" step="5" aria-label="Ritardo in millisecondi"></div>
+  <p>Al computer: F e J per le mani, V e N per i piedi. Punti e stelle restano su questo dispositivo.</p>
+  <button class="piano" id="azzera">Cancella punti e stelle</button></div></main>
+
+<script src="motore.js"></script><script src="gioco.js"></script>
+</body></html>

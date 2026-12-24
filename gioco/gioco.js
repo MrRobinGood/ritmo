@@ -1,0 +1,218 @@
+{
+const $ = id => document.getElementById(id);
+const TOLLERANZA = { perfetto: .100, buono: .200 }; // livelli 1-3
+const PUNTI = { perfetto: 3, buono: 2 }, VALORE = { 70: 1, 80: 1.5, 90: 2 };
+const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
+
+// ---------- dati salvati sul telefono ----------
+const CHIAVE = 'ritmo-nel-corpo-l2';
+let dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0 };
+try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
+const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch (e) {} };
+const ris = (i, v) => dati.risultati[SEQUENZE[i].id + '-' + v];
+const aperta = i => dati.tutto || i === 0 || VELOCITA.some(v => ris(i - 1, v)?.stelle >= 2);
+const apertaV = (i, v) => aperta(i) && (dati.tutto || v === 70 || !!ris(i, v - 10)?.pulita);
+const totale = () => Object.values(dati.risultati).reduce((a, r) => a + r.punti, 0);
+
+// ---------- disegni ----------
+const MANO = '<path d="M30 92V60L14 46q-7-8 0-13 6-4 13 3l9 9V17q0-7 6-7t6 7v20h3V10q0-7 6.500-7T64 10v27h3V15q0-7 6-7t6 7v25h3V25q0-6 5.500-6T93 25v40q0 16-11 27z"/>';
+const SCARPA = '<path d="M14 22q14 8 28 0l10 20q12 10 32 12 11 2 11 15v7H8V44q8-8 6-22z"/><path class="suola" d="M5 74h92v5q0 7-7 7H12q-7 0-7-7z"/><path class="lacci" d="M45 34l-11 6M50 43l-11 7M59 50l-9 8"/>';
+const disegno = (s, col) => `<svg viewBox="0 0 100 100" aria-hidden="true"><g${col === 0 ? ' transform="matrix(-1 0 0 1 100 0)"' : ''}>${SILLABE[s].riga ? SCARPA : MANO}</g></svg>`;
+const stella = piena => `<svg viewBox="0 0 24 24" class="${piena ? 'piena' : ''}" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg>`;
+const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
+
+// ---------- schermate ----------
+let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
+function mostra(nome) {
+  schermo = nome;
+  for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
+  document.body.dataset.schermo = nome;
+}
+function disponi() {
+  // Mani in alto, piedi in basso. Per i mancini le due colonne si scambiano.
+  const html = ['TA', 'CI', 'ZA', 'PUM'].map(s => {
+    const col = dati.mancino ? 1 - SILLABE[s].lato : SILLABE[s].lato;
+    return `<button class="tasto ${s}" data-s="${s}" style="grid-area:${SILLABE[s].riga + 1}/${col + 1}" aria-label="${s}"><i class="cerchio"></i>${disegno(s, col)}<b>${s}</b></button>`;
+  }).join('');
+  $('tasti').innerHTML = html;
+  $('poster').innerHTML = html;
+}
+function elenco() {
+  $('punti').textContent = totale();
+  let h = '';
+  SEQUENZE.forEach((q, i) => {
+    if (i === 0 || i === 6 || i === 10) h += `<h2>${q.sillabe.length} sillabe</h2>`;
+    const ok = aperta(i), best = Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0));
+    h += `<button class="seq" data-i="${i}" ${ok ? '' : 'disabled'}><span class="tessere">${q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('')}</span><span class="stelle">${ok ? stelle(best) : 'Chiusa'}</span></button>`;
+  });
+  $('lista').innerHTML = h;
+  mostra('scelta');
+}
+function prepara(i) {
+  scelta = i; if (!apertaV(i, bpm)) bpm = 70;
+  const q = SEQUENZE[i];
+  $('titoloSeq').innerHTML = q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('');
+  $('velocita').innerHTML = VELOCITA.map(v => {
+    const ok = apertaV(i, v), r = ris(i, v);
+    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${{ 70: 'Piano', 80: 'Medio', 90: 'Veloce' }[v]}</span><span class="stelle">${ok ? stelle(r?.stelle || 0) : 'Chiusa'}</span></button>`;
+  }).join('');
+  const prossima = VELOCITA.find(v => !apertaV(i, v));
+  $('aiutoV').textContent = prossima ? `Fai una partita senza errori a ${prossima - 10} per aprire ${prossima}.` : 'Tutte le velocità sono aperte.';
+  mostra('pronti');
+}
+
+// ---------- partita ----------
+let pressioni = [];
+let avvio = false;
+async function gioca() {
+  if (avvio) return; avvio = true;
+  try { await Motore.avvia(); } catch (e) { prepara(scelta); $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
+  chiudi();
+  gara = Motore.programma(SEQUENZE[scelta], bpm, { base: dati.base, ascolto: 2, melodia: 1.6 });
+  for (const el of $('tasti').children) { el.classList.remove('acceso', 'attesa'); el.classList.toggle('fuori', !gara.seq.sillabe.includes(el.dataset.s)); }
+  gara.extra = 0; gara.serie = 0;
+  $('nastro').innerHTML = gara.note.map(n => `<em class="${n.s}">${n.s}</em>`).join('');
+  gara.el = [...$('nastro').children];
+  $('parola').textContent = ''; $('avanti').style.transform = 'scaleX(0)';
+  mostra('gioco'); cancelAnimationFrame(raf); raf = requestAnimationFrame(fotogramma);
+}
+function chiudi() {
+  cancelAnimationFrame(raf);
+  if (gara) { gara.canale.disconnect(); gara = null; }
+}
+function di(testo, tipo) {
+  const p = $('parola'); p.textContent = testo; p.className = tipo;
+  p.getAnimations?.().forEach(a => a.cancel());
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) p.animate?.([{ transform: 'scale(.7)' }, { transform: 'scale(1.080)' }, { transform: 'scale(1)' }], 180);
+}
+function chiudiNota(n, esito, scarto) {
+  n.esito = esito; n.scarto = scarto; gara.el[n.i].dataset.esito = esito;
+  if (PUNTI[esito]) gara.serie++; else gara.serie = 0;
+}
+function premi(s, perf) {
+  if (!Motore.ctx || schermo !== 'gioco' || !gara) return;
+  Motore.suona(s, 0, 1);
+  const el = $('tasti').querySelector('.' + s);
+  el.classList.add('giu'); setTimeout(() => el.classList.remove('giu'), 110);
+  const t = Motore.sentito(perf) - dati.ritardo / 1000;
+  // La sillaba ancora libera più vicina, entro mezzo battito.
+  let n = null;
+  for (const x of gara.note) if (!x.esito && (!n || Math.abs(x.t - t) < Math.abs(n.t - t))) n = x;
+  if (!n || Math.abs(n.t - t) > gara.b / 2) { if (t > gara.inizio) { gara.extra++; gara.serie = 0; } return; }
+  const d = t - n.t, a = Math.abs(d);
+  if (s !== n.s) {
+    chiudiNota(n, 'sbagliato', d); di('Era ' + n.s, 'no');
+    el.classList.add('errore'); setTimeout(() => el.classList.remove('errore'), 260);
+  } else if (a <= TOLLERANZA.perfetto) { chiudiNota(n, 'perfetto', d); di(gara.serie >= 8 ? 'Perfetto! ' + gara.serie + ' di fila' : 'Perfetto!', 'si'); navigator.vibrate?.(15); }
+  else if (a <= TOLLERANZA.buono) { chiudiNota(n, 'buono', d); di(d < 0 ? 'Buono, un filo prima' : 'Buono, un filo dopo', 'si'); }
+  else { chiudiNota(n, d < 0 ? 'presto' : 'tardi', d); di(d < 0 ? 'Troppo presto' : 'Troppo tardi', 'no'); }
+}
+function fotogramma() {
+  if (!gara) return;
+  const g = gara, t = Motore.sentito() - 0, W = $('pista').clientWidth, passo = Math.max(74, Math.min(120, W / 4.200)), ora = W * .24;
+  $('nastro').style.transform = `translateX(${ora - (t - g.inizio) / g.b * passo}px)`;
+  $('nastro').style.setProperty('--passo', passo + 'px');
+  // Annuncio: ascolto, conteggio, poi gioco.
+  if (t < g.inizioConto) {
+    const k = Math.floor((t - g.t0) / g.b), s = k >= 0 ? g.seq.sillabe[k % g.seq.sillabe.length] : null;
+    if (g.fase !== 'a' + k) { g.fase = 'a' + k; di('Ascolta', 'info'); accendi(s); }
+  } else if (t < g.inizio) {
+    const k = Math.floor((t - g.inizioConto) / g.b) + 1;
+    if (g.fase !== 'c' + k) { g.fase = 'c' + k; di(String(k), 'info'); accendi(null); }
+  }
+  // Cerchio che cresce fino al battito, e tasto acceso sul battito.
+  const prossima = g.note.find(n => n.t > t - .12);
+  for (const el of $('tasti').children) {
+    const mio = prossima && prossima.s === el.dataset.s && t > g.inizio - g.b;
+    const k = mio ? Math.max(0, Math.min(1, 1 - (prossima.t - t) / g.b)) : 0;
+    el.firstElementChild.style.transform = `scale(${k})`;
+    if (t > g.inizio - g.b) el.classList.toggle('acceso', !!mio && t >= prossima.t);
+  }
+  for (const n of g.note) if (!n.esito && t > n.t + g.b / 2) { chiudiNota(n, 'saltato', null); di('Saltato', 'no'); }
+  $('avanti').style.transform = `scaleX(${Math.max(0, Math.min(1, (t - g.inizio) / (g.fine - g.inizio)))})`;
+  if (t > g.fine + .25) return fine();
+  raf = requestAnimationFrame(fotogramma);
+}
+// Nell'ascolto resta a colori solo il tasto che suona. Nel conteggio tornano tutti quelli della sequenza.
+function accendi(s) { for (const el of $('tasti').children) { el.classList.toggle('acceso', el.dataset.s === s); el.classList.toggle('attesa', s !== null && el.dataset.s !== s); } }
+
+function valuta(g) {
+  const conta = e => g.note.filter(n => n.esito === e).length, N = g.note.length;
+  const grezzi = conta('perfetto') * 3 + conta('buono') * 2, perc = Math.round(100 * grezzi / (3 * N));
+  return { perc, stelle: perc >= 90 ? 3 : perc >= 65 ? 2 : perc >= 50 ? 1 : 0, punti: Math.round(grezzi * VALORE[g.bpm]),
+    pulita: conta('perfetto') + conta('buono') === N, perfetti: conta('perfetto'), buoni: conta('buono'), errori: N - conta('perfetto') - conta('buono') };
+}
+let ultima = null;
+function fine() {
+  const g = gara, r = valuta(g), k = g.seq.id + '-' + g.bpm, prima = dati.risultati[k];
+  const primaAperta = scelta + 1 < SEQUENZE.length && aperta(scelta + 1), primaV = apertaV(scelta, g.bpm + 10);
+  dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
+  salva(); ultima = { g, r }; chiudi();
+  $('esitoTitolo').textContent = ['Quasi! Riprova', 'Ci sei quasi', 'Bravissimo ritmo', 'Ritmo perfetto'][r.stelle];
+  $('esitoStelle').innerHTML = stelle(r.stelle);
+  $('esitoPunti').textContent = r.punti + ' punti';
+  $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
+  const veloce = g.bpm < 90 && apertaV(scelta, g.bpm + 10), dopo = scelta + 1 < SEQUENZE.length && aperta(scelta + 1);
+  $('novita').textContent = veloce && !primaV ? `Senza errori! Hai aperto la velocità ${g.bpm + 10}.` : dopo && !primaAperta ? `Hai aperto ${SEQUENZE[scelta + 1].nome}.` : prima && r.punti <= prima.punti ? `Il tuo record è ${prima.punti} punti.` : '';
+  $('piuVeloce').hidden = !veloce; $('piuVeloce').textContent = 'Prova a ' + (g.bpm + 10);
+  $('successiva').hidden = !dopo;
+  $('misure').hidden = !dati.prove;
+  if (dati.prove) {
+    const v = g.note.filter(n => n.scarto !== null).map(n => n.scarto * 1000), m = v.reduce((a, x) => a + x, 0) / (v.length || 1);
+    const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length || 1));
+    $('numeri').textContent = v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms, tocchi in più ${g.extra}` : 'Nessun tocco registrato';
+    $('barre').innerHTML = g.note.map(n => `<i class="${n.esito}" style="--y:${n.scarto === null ? 0 : Math.max(-1, Math.min(1, n.scarto / .3))}"></i>`).join('');
+  }
+  mostra('esito');
+}
+const csv = () => 'sequenza,bpm,numero,sillaba,esito,scarto_ms\n' + ultima.g.note.map(n => [ultima.g.seq.nome, ultima.g.bpm, n.i + 1, n.s, n.esito, n.scarto === null ? '' : Math.round(n.scarto * 1000)].join(',')).join('\n');
+
+// ---------- regolazione del ritardo ----------
+let reg = null;
+async function regola() {
+  try { await Motore.avvia(); } catch (e) { $('regTesto').textContent = 'L\'audio si era fermato. Tocca di nuovo.'; return; } const c = Motore.ctx, b = 60 / 80, t0 = c.currentTime + .5, can = c.createGain(); can.connect(c.destination);
+  for (let i = 0; i < 12; i++) Motore.suona(i % 4 ? 'clic' : 'clicForte', t0 + i * b, 1, 1, can);
+  reg = { t0, b, v: [], can }; $('regTesto').textContent = 'Ascolta 4 colpi, poi tocca a tempo.'; $('regTocca').disabled = false;
+  setTimeout(() => {
+    if (!reg || reg.can !== can) return;
+    const v = reg.v.sort((x, y) => x - y); $('regTocca').disabled = true; reg = null;
+    if (v.length < 5) { $('regTesto').textContent = 'Pochi tocchi. Riprova.'; return; }
+    dati.ritardo = Math.round(v[v.length >> 1] * 1000); salva(); ritardoUI(); $('regTesto').textContent = 'Fatto.';
+  }, (t0 - c.currentTime + 12 * b) * 1000 + 300);
+}
+function toccaReg(perf) { if (!reg) return; const t = Motore.sentito(perf), k = Math.round((t - reg.t0) / reg.b); if (k >= 4 && k < 12) reg.v.push(t - reg.t0 - k * reg.b); }
+function ritardoUI() { $('ritardo').value = dati.ritardo; $('ritardoN').textContent = dati.ritardo + ' ms'; }
+
+// ---------- comandi ----------
+$('tasti').addEventListener('pointerdown', e => { const b = e.target.closest('.tasto'); if (b) { e.preventDefault(); premi(b.dataset.s, e.timeStamp); } });
+for (const ev of ['contextmenu', 'selectstart', 'dblclick']) $('gioco').addEventListener(ev, e => e.preventDefault());
+$('gioco').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+addEventListener('keydown', e => {
+  const k = TASTIERA[e.key.toLowerCase()]; if (!k || e.repeat || schermo !== 'gioco') return;
+  const s = Object.keys(SILLABE).find(s => SILLABE[s].riga === k[1] && (dati.mancino ? 1 - SILLABE[s].lato : SILLABE[s].lato) === k[0]);
+  premi(s, e.timeStamp);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && gara) { chiudi(); prepara(scelta); } });
+// I quattro colori della prima schermata suonano: servono anche a controllare il volume.
+$('poster').onclick = async e => {
+  const el = e.target.closest('.tasto'); if (!el) return;
+  try { if (Motore.ctx?.state !== 'running' || Motore.daRifare) await Motore.avvia(); Motore.suona(el.dataset.s); } catch (x) { return; }
+  el.classList.add('acceso', 'giu'); setTimeout(() => el.classList.remove('acceso', 'giu'), 160);
+};
+$('via').onclick = elenco; $('gioca').onclick = gioca; $('riprova').onclick = gioca;
+$('lista').onclick = e => { const b = e.target.closest('.seq'); if (b) prepara(+b.dataset.i); };
+$('velocita').onclick = e => { const b = e.target.closest('button'); if (b) { bpm = +b.dataset.v; prepara(scelta); } };
+$('piuVeloce').onclick = () => { bpm += 10; gioca(); };
+$('successiva').onclick = () => prepara(scelta + 1);
+$('esci').onclick = () => { chiudi(); prepara(scelta); };
+for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco })[schermo]();
+$('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('regTesto').textContent = ''; mostra('opzioni'); };
+for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
+$('base').onchange = e => { dati.base = e.target.value; salva(); };
+$('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI(); };
+$('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
+$('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
+$('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
+$('leggi').onclick = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('istruzioni').textContent); u.lang = 'it-IT'; u.rate = .95; speechSynthesis.speak(u); } catch (e) {} };
+disponi(); mostra('inizio');
+}

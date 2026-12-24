@@ -12,8 +12,8 @@ const SEQUENZE = [
   'PUM TA CI', 'CI TA PUM', 'TA CI ZA', 'ZA CI TA',
   'PUM TA ZA CI', 'TA PUM CI ZA', 'CI ZA PUM TA', 'ZA CI TA PUM',
 ].map((nome, i) => ({ id: 's' + (i + 1), nome, sillabe: nome.split(' ') }));
-const VERSIONE = '0.04'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
-const VELOCITA = [70, 80, 90];
+const VERSIONE = '0.05'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
+const VELOCITA = [70, 80, 90, 100, 110, 120];
 const RIPETIZIONI = 8;
 // Per usare suoni registrati: mettere i WAV accanto alla pagina e scrivere qui il nome del file.
 const CAMPIONI = { PUM: null, TA: null, CI: null, ZA: null };
@@ -44,7 +44,7 @@ const Motore = {
   // Con la levetta del silenzioso iPhone spegne Web Audio ma non i file audio:
   // un file muto in riproduzione tiene accesi anche i suoni del gioco.
   senzaSilenzioso() {
-    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.04'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
+    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.05'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
     if (this.muto.paused) this.muto.play().catch(() => {});
   },
 
@@ -91,6 +91,9 @@ const Motore = {
     // Base della prova della voce: solo suoni acuti, che l'altoparlante del telefono rende forti
     // e che il microfono puo' togliere, perche' la voce sta quasi tutta sotto i 1000 Hz.
     this.suoni.colpoAlto = this.buffer(.09, t => (.6 * Math.sin(T * 2800 * t) + .3 * Math.sin(T * 4200 * t)) * Math.min(1, t * 500) * Math.exp(-t * 55));
+    // Livello 3: tasti acuti, uno per sillaba, che il microfono non confonde con la voce.
+    for (const [s, f] of [['PUM', 2093], ['TA', 2637], ['ZA', 3136], ['CI', 3520]])
+      this.suoni['acuto' + s] = this.buffer(.14, t => .7 * Math.sin(T * f * t) * Math.min(1, t * 400) * Math.exp(-t * 26));
     this.suoni.campanella = this.buffer(.4, t => (.6 * Math.sin(T * 2093 * t) + .2 * Math.sin(T * 4186 * t)) * Math.min(1, t * 300) * Math.exp(-t * 9));
     for (const s in CAMPIONI) if (CAMPIONI[s])
       fetch(CAMPIONI[s]).then(r => r.arrayBuffer()).then(x => this.ctx.decodeAudioData(x)).then(x => { this.suoni[s] = x; }).catch(() => {});

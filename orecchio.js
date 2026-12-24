@@ -2,6 +2,9 @@
 // Nessun audio viene registrato o spedito: dal microfono escono solo misure di energia.
 const Orecchio = {
   flusso: null, nodo: null, sorgente: null, tara: null, campioni: null, suVoce: null, forte: -9, ultimo: -9,
+  // Quanto deve durare un suono per essere una sillaba. Nel livello 3 i colpi delle dita sul vetro
+  // arrivano al microfono ma sono brevissimi: chiedendo una durata non contano come voce.
+  durata: 0, forse: null, sopra: 0, prima: -9,
 
   async accendi() {
     const c = Motore.ctx, traccia = this.flusso?.getAudioTracks()[0], vivo = traccia?.readyState === 'live' && !traccia.muted;
@@ -14,7 +17,7 @@ const Orecchio = {
     this.sorgente = c.createMediaStreamSource(this.flusso);
     const muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
     try {
-      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.04'); this.modulo = c; }
+      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.05'); this.modulo = c; }
       this.nodo = new AudioWorkletNode(c, 'orecchio'); this.nodo.port.onmessage = e => this.arrivo(e.data);
     } catch (e) { // telefoni senza AudioWorklet
       this.nodo = c.createScriptProcessor(256, 2, 1);
@@ -49,12 +52,15 @@ const Orecchio = {
       if (!this.suVoce) continue;
       // Una sillaba comincia quando l'energia supera la soglia dopo almeno 80 ms di calma.
       if (e >= this.tara.soglia) {
-        if (t - this.forte > .080 && t - this.ultimo > .150) { this.ultimo = t; this.suVoce(t - this.tara.giro); }
-        this.forte = t;
+        const nuova = t - this.forte > .080 && t - this.ultimo > .150;
+        if (nuova || (this.forse !== null && t - this.prima > .025)) { this.forse = t; this.sopra = 0; }
+        else if (this.forse !== null) this.sopra += t - this.prima;
+        this.forte = this.prima = t;
+        if (this.forse !== null && this.sopra >= this.durata) { const inizio = this.ultimo = this.forse; this.forse = null; this.suVoce(inizio - this.tara.giro); }
       } else if (e > this.tara.soglia * .5 && t - this.forte < .080) this.forte = t;
     }
   },
-  ascolta(f) { this.forte = this.ultimo = -9; this.suVoce = f; },
+  ascolta(f, durata = 0) { this.forte = this.ultimo = this.prima = -9; this.forse = null; this.durata = durata; this.suVoce = f; },
 
   // Silenzio per circa 8 secondi: rumore della stanza, ritardo del telefono, quanto rientra la base.
   // Se qualcuno parla in quel momento la soglia verrebbe troppo alta e poi il gioco non sentirebbe

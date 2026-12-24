@@ -23,7 +23,7 @@ async function microfono(eco) {
   conEco = eco; const c = Motore.ctx;
   sorgente = c.createMediaStreamSource(flusso); muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
   try {
-    if (microfono.pronto !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.04'); microfono.pronto = c; }
+    if (microfono.pronto !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.05'); microfono.pronto = c; }
     nodo = new AudioWorkletNode(c, 'orecchio'); nodo.port.onmessage = e => arrivo(e.data);
   } catch (e) { // telefoni senza AudioWorklet
     nodo = c.createScriptProcessor(256, 2, 1);

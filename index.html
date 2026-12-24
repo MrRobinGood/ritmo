@@ -27,11 +27,11 @@ em.PUM,em.CI,em.ZA{color:#fff}
 .testa{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 
 .versione{font-size:12px;opacity:.75;margin-inline-start:8px}
-#home{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
+#home{height:100%;display:grid;grid-template-rows:auto repeat(3,minmax(0,1fr)) auto}
 .testata{display:flex;align-items:center;gap:12px;padding:18px 20px}.testata .logo{width:52px;height:52px}.testata h1{font-size:clamp(25px,7.200vw,42px);letter-spacing:-.02em}
-.porta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:16px 24px;text-align:start;font-size:18px;line-height:1.350}.porta:focus-visible{outline-offset:-9px}
-.porta>span>*{display:block}.porta b{font-size:clamp(34px,10vw,60px);letter-spacing:-.025em;line-height:1}.porta strong{font-size:clamp(23px,6.400vw,34px);font-weight:700;margin:4px 0 8px}
-.porta svg{width:clamp(92px,29vw,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
+.porta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:8px 24px;text-align:start;font-size:18px;line-height:1.350}.porta:focus-visible{outline-offset:-9px}
+.porta>span>*{display:block}.porta b{font-size:min(10vw,6.200vh,60px);letter-spacing:-.025em;line-height:1}.porta strong{font-size:min(6.400vw,4vh,34px);font-weight:700;margin:2px 0 4px}
+.porta svg{width:min(29vw,17vh,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
 #home .versione{padding:10px 24px;margin:0}
 #inizio{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
 #inizio header{padding:14px 16px 12px;width:100%;max-width:760px;margin:auto}
@@ -78,6 +78,7 @@ em.PUM,em.CI,em.ZA{color:#fff}
 #celle em{position:relative;margin:0 4px;display:grid;place-items:center;font-size:clamp(20px,6vw,28px);border-radius:14px;opacity:.5}
 #celle em.ora{opacity:1}#celle em[data-esito]{opacity:.28}
 #celle em[data-esito=perfetto],#celle em[data-esito=buono]{opacity:1;background:#fff;color:var(--ink)}
+#celle em[data-esito^=solo]{opacity:.6;box-shadow:inset 0 0 0 3px #fff}
 #celle em[data-esito=perfetto]{box-shadow:0 0 0 4px #ffd84d}
 #palla{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;will-change:transform}
 .tasto .scintilla{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;fill:#fff;stroke:none}
@@ -91,7 +92,7 @@ em.PUM,em.CI,em.ZA{color:#fff}
 #misure{justify-self:stretch;text-align:start;border-top:2px solid #ece9f2;margin-top:18px;padding-top:14px}
 #barre{display:flex;height:120px;align-items:center;gap:2px;margin:10px 0;background:linear-gradient(#0000 33%,#e2f4e7 33% 67%,#0000 67%)}
 #barre i{flex:1;height:10px;border-radius:3px;background:#14803c;transform:translateY(calc(var(--y)*55px))}
-#barre i.sbagliato,#barre i.presto,#barre i.tardi{background:#6d6878}#barre i.saltato{background:#d9d5e2}
+#barre i.sbagliato,#barre i.presto,#barre i.tardi,#barre i.soloDita,#barre i.soloVoce{background:#6d6878}#barre i.saltato{background:#d9d5e2}
 #testoCsv{width:100%;height:120px;font-size:16px}
 .voce{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:2px solid #ece9f2;min-height:60px}
 .voce small{display:block;font-size:14px}.voce input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--ink)}
@@ -106,6 +107,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="testata"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="u"><rect width="48" height="48" rx="13"/></clipPath><g clip-path="url(#u)"><path fill="#ffc51f" d="M0 0h24v24H0z"/><path fill="#29a9ea" d="M24 0h24v24H24z"/><path fill="#9a5be0" d="M0 24h24v24H0z"/><path fill="#ec3b3b" d="M24 24h24v24H24z"/></g><circle cx="24" cy="24" r="9.5" fill="#fff"/></svg><h1>Il Ritmo nel Corpo</h1></div>
   <button class="porta TA" id="vaiVoce"><span><b>Livello 1</b><strong>Voce</strong><span>Di' le sillabe a tempo.</span></span><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50q12-22 24-22 6 0 10 5 4-5 10-5 12 0 24 22-14 25-34 25T8 50z"/><path d="M8 50q34-9 68 0-14 13-34 13T8 50z" fill="#1d1a26"/><path d="M82 34q7 16 0 32M91 26q11 24 0 48" fill="none"/></svg></button>
   <button class="porta CI" id="vaiDita"><span><b>Livello 2</b><strong>Dita</strong><span>Quattro tasti da suonare a tempo.</span></span><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 32a18 18 0 1 1 36 0M35 32a10 10 0 1 1 20 0" fill="none"/><path d="M39 62V26q0-6 6-6t6 6v24l22 5q8 2 7 10l-3 17q-2 12-14 12H48q-8 0-12-7L23 68q-3-6 2-8 5-2 9 2z"/></svg></button>
+  <button class="porta ZA" id="vaiInsieme"><span><b>Livello 3</b><strong>Voce e dita</strong><span>Di' e suona insieme.</span></span><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(0 2) scale(.62)"><path d="M8 50q12-22 24-22 6 0 10 5 4-5 10-5 12 0 24 22-14 25-34 25T8 50z"/><path d="M8 50q34-9 68 0-14 13-34 13T8 50z" fill="#1d1a26"/></g><path d="M52 47a13 13 0 1 1 26 0" fill="none"/><g transform="translate(34 32) scale(.7)"><path d="M39 62V26q0-6 6-6t6 6v24l22 5q8 2 7 10l-3 17q-2 12-14 12H48q-8 0-12-7L23 68q-3-6 2-8 5-2 9 2z"/></g></svg></button>
   <small class="versione"></small>
 </main>
 
@@ -123,7 +125,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <h1>Scegli la sequenza</h1><div id="lista"></div></div></main>
 
 <main id="pronti" hidden><div class="pagina">
-  <div class="testa"><button class="piano indietro">Indietro</button><button class="piano" id="leggi">Leggimelo</button></div>
+  <div class="testa"><button class="piano indietro">Indietro</button></div>
   <div id="titoloSeq"></div>
   <p id="istruzioni">Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la pallina cade sulla sua sillaba.</p>
   <div id="velocita"></div><p id="aiutoV"></p>
@@ -140,9 +142,9 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
 <main id="esito" hidden><div class="pagina">
   <div class="testa"><button class="piano indietro">Sequenze</button></div>
   <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
-  <p id="esitoConti"></p><p id="novita" style="font-weight:800"></p>
+  <p id="esitoConti"></p><p id="esitoParti" hidden></p><p id="novita" style="font-weight:800"></p>
   <p id="aiutoVoce" hidden>Ti ho sentito poco. La prossima volta riascolto la stanza: resta in silenzio finché la riga si riempie, poi parla forte.</p>
-  <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva">Avanti</button></div>
+  <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva"></button><button class="piano" id="altroLivello" hidden></button></div>
   <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
 
 <main id="opzioni" hidden><div class="pagina">
@@ -161,5 +163,5 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle</button> <small class="versione"></small></div></main>
 
-<script src="motore.js?v=0.04"></script><script src="orecchio.js?v=0.04"></script><script src="gioco.js?v=0.04"></script>
+<script src="motore.js?v=0.05"></script><script src="orecchio.js?v=0.05"></script><script src="gioco.js?v=0.05"></script>
 </body></html>

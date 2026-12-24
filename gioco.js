@@ -1,14 +1,15 @@
 {
 const $ = id => document.getElementById(id);
 const TOLLERANZA = { perfetto: .100, buono: .200 }; // livelli 1-3
-const PUNTI = { perfetto: 3, buono: 2 }, VALORE = { 70: 1, 80: 1.5, 90: 2 };
+const PUNTI = { perfetto: 3, buono: 2 }, VALORE = { 70: 1, 80: 1.5, 90: 2, 100: 2.5, 110: 3, 120: 3.5 };
+const NOMI = { 70: 'Piano', 80: 'Medio', 90: 'Veloce', 100: 'Lampo', 110: 'Turbo', 120: 'Razzo' };
 const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
 
 // ---------- dati salvati sul telefono ----------
-// Livello 1: si dicono le sillabe. Livello 2: si suonano con le dita.
-let VOCE = false, CHIAVE = '', dati = {};
+// Livello 1: si dicono le sillabe (VOCE). Livello 2: si suonano (DITA). Livello 3: le due cose insieme.
+let LIVELLO = 2, VOCE = false, DITA = true, INSIEME = false, CHIAVE = '', dati = {};
 function carica() {
-  CHIAVE = VOCE ? 'ritmo-nel-corpo-l1' : 'ritmo-nel-corpo-l2';
+  CHIAVE = 'ritmo-nel-corpo-l' + LIVELLO;
   dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
   try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
 }
@@ -27,10 +28,7 @@ const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 
 // ---------- schermate ----------
 let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
-let nonLegge = !window.speechSynthesis, lettura = null;
-function zitto() { if (!lettura) return; clearTimeout(lettura.attesa); lettura = null; speechSynthesis.cancel(); $('leggi').textContent = 'Leggimelo'; }
 function mostra(nome) {
-  zitto();
   schermo = nome;
   for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
   document.body.dataset.schermo = nome;
@@ -61,13 +59,11 @@ function prepara(i) {
   $('titoloSeq').innerHTML = q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('');
   $('velocita').innerHTML = VELOCITA.map(v => {
     const ok = apertaV(i, v), r = ris(i, v);
-    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${{ 70: 'Piano', 80: 'Medio', 90: 'Veloce' }[v]}</span><span class="stelle">${ok ? stelle(r?.stelle || 0) : 'Chiusa'}</span></button>`;
+    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${NOMI[v]}</span><span class="stelle">${ok ? stelle(r?.stelle || 0) : 'Chiusa'}</span></button>`;
   }).join('');
   const prossima = VELOCITA.find(v => !apertaV(i, v));
   $('aiutoV').textContent = prossima ? `Fai una partita senza errori a ${prossima - 10} per aprire ${prossima}.` : 'Tutte le velocità sono aperte.';
   $('aiutoV').className = '';
-  // Con il microfono acceso iPhone legge a volume bassissimo: il tasto c'e' solo quando puo' funzionare.
-  $('leggi').hidden = nonLegge || !!Orecchio.flusso;
   mostra('pronti');
 }
 
@@ -79,7 +75,7 @@ async function gioca() {
   try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce()) return; } catch (e) { if (e.message === 'uscita') return; prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
   chiudi();
   gara = Motore.programma(SEQUENZE[scelta], bpm, VOCE ? { base: 'voce', volume: dati.volumeVoce, ascolto: 2 } : { base: dati.base, ascolto: 2, melodia: 1.6 });
-  if (VOCE) { Orecchio.campioni = []; Orecchio.ascolta(sentiVoce); }
+  if (VOCE) { Orecchio.campioni = []; Orecchio.ascolta(sentiVoce, INSIEME ? .055 : 0); }
   for (const el of $('tasti').children) { el.classList.remove('acceso', 'attesa'); el.classList.toggle('fuori', !gara.seq.sillabe.includes(el.dataset.s)); }
   gara.extra = 0; gara.serie = 0;
   // Una battuta sola, sempre ferma: le ripetizioni la ripercorrono da capo.
@@ -114,6 +110,7 @@ function erroreVoce(e) {
 // e la sillaba giusta puo' ancora arrivare.
 function sentiVoce(t) {
   if (!gara || schermo !== 'gioco' || t < gara.inizio - gara.b / 2) return;
+  if (INSIEME) return parte('voce', t);
   let n = null;
   for (const x of gara.note) if (!x.esito && (!n || Math.abs(x.t - t) < Math.abs(n.t - t))) n = x;
   if (!n || Math.abs(n.t - t) > gara.b / 2) return;
@@ -123,7 +120,37 @@ function sentiVoce(t) {
   else if (a <= TOLLERANZA.buono) { chiudiNota(n, 'buono', d); di(d < 0 ? 'Buono, un filo prima' : 'Buono, un filo dopo', 'si'); }
   else if (n.sospeso === undefined || a < Math.abs(n.sospeso)) n.sospeso = d;
 }
+// ---------- livello 3: voce e dita insieme ----------
+// Ogni sillaba ha due parti, ognuna misurata per conto suo. Il giudizio arriva quando ci sono tutte e due.
+function parte(chi, t, s) {
+  let n = null;
+  for (const x of gara.note) if (!x.esito && !x[chi] && (!n || Math.abs(x.t - t) < Math.abs(n.t - t))) n = x;
+  if (!n || Math.abs(n.t - t) > gara.b / 2) { if (chi === 'dita' && t > gara.inizio) { gara.extra++; gara.serie = 0; } return null; }
+  const d = t - n.t, a = Math.abs(d), sospesa = chi + 'Sospesa';
+  if (s && s !== n.s) n[chi] = { esito: 'sbagliato', d };
+  else if (a <= TOLLERANZA.buono) n[chi] = { esito: a <= TOLLERANZA.perfetto ? 'perfetto' : 'buono', d };
+  else if (s) n[chi] = { esito: d < 0 ? 'presto' : 'tardi', d };
+  else if (n[sospesa] === undefined || a < Math.abs(n[sospesa])) n[sospesa] = d;
+  if (n.voce && n.dita) unisci(n);
+  return n;
+}
+const buona = p => p.esito === 'perfetto' || p.esito === 'buono';
+function unisci(n) {
+  const v = n.voce, d = n.dita, scarto = d.d ?? v.d;
+  if (buona(v) && buona(d)) {
+    const tutto = v.esito === 'perfetto' && d.esito === 'perfetto';
+    chiudiNota(n, tutto ? 'perfetto' : 'buono', scarto); di(tutto ? (gara.serie >= 8 ? 'Perfetto! ' + gara.serie + ' di fila' : 'Perfetto!') : 'Buono', 'si');
+  } else if (buona(d)) { chiudiNota(n, 'soloDita', scarto); di(v.esito === 'saltato' ? 'Dillo anche!' : 'Voce fuori tempo', 'no'); }
+  else if (buona(v)) { chiudiNota(n, 'soloVoce', scarto); di(d.esito === 'saltato' ? 'Suona anche!' : d.esito === 'sbagliato' ? 'Era ' + n.s : 'Dita fuori tempo', 'no'); }
+  else { chiudiNota(n, 'saltato', scarto); di('Saltato', 'no'); }
+}
 function scaduta(n) {
+  if (INSIEME) {
+    const x = n.voceSospesa;
+    n.voce ??= x === undefined ? { esito: 'saltato', d: null } : { esito: x < 0 ? 'presto' : 'tardi', d: x };
+    n.dita ??= { esito: 'saltato', d: null };
+    return unisci(n);
+  }
   if (n.sospeso === undefined) { chiudiNota(n, 'saltato', null); di(VOCE ? 'Non ti ho sentito' : 'Saltato', 'no'); }
   else { chiudiNota(n, n.sospeso < 0 ? 'presto' : 'tardi', n.sospeso); di(n.sospeso < 0 ? 'Troppo presto' : 'Troppo tardi', 'no'); }
 }
@@ -174,11 +201,15 @@ function pallina(g, t) {
   if (t >= g.inizio - g.b / 2) { const j = Math.round(u + (conto ? -m : 0)) + (f < .5 ? 1 : 0); if (j !== g.pulita && j < N && j >= 0) { g.pulita = j; if (j % m === 0) g.el.forEach((e, i) => { const x = g.note[j + i]?.esito; if (x) e.dataset.esito = x; else delete e.dataset.esito; }); } }
 }
 function premi(s, perf) {
-  if (VOCE || !Motore.ctx || schermo !== 'gioco' || !gara) return;
-  Motore.suona(s, 0, 1);
+  if (!DITA || !Motore.ctx || schermo !== 'gioco' || !gara) return;
+  if (INSIEME) Motore.suona('acuto' + s, 0, .5, 1, Motore.ctx.destination); else Motore.suona(s, 0, 1);
   const el = $('tasti').querySelector('.' + s);
   el.classList.add('giu'); setTimeout(() => el.classList.remove('giu'), 110);
   const t = Motore.sentito(perf) - dati.ritardo / 1000;
+  if (INSIEME) {
+    if (parte('dita', t, s)?.dita?.esito === 'sbagliato') { el.classList.add('errore'); setTimeout(() => el.classList.remove('errore'), 260); }
+    return;
+  }
   // La sillaba ancora libera più vicina, entro mezzo battito.
   let n = null;
   for (const x of gara.note) if (!x.esito && (!n || Math.abs(x.t - t) < Math.abs(n.t - t))) n = x;
@@ -224,7 +255,7 @@ function accendi(s) { for (const el of $('tasti').children) { el.classList.toggl
 
 function valuta(g) {
   const conta = e => g.note.filter(n => n.esito === e).length, N = g.note.length;
-  const grezzi = conta('perfetto') * 3 + conta('buono') * 2, perc = Math.round(100 * grezzi / (3 * N));
+  const grezzi = conta('perfetto') * 3 + conta('buono') * 2 + conta('soloDita') + conta('soloVoce'), perc = Math.round(100 * grezzi / (3 * N));
   return { perc, stelle: perc >= 90 ? 3 : perc >= 65 ? 2 : perc >= 50 ? 1 : 0, punti: Math.round(grezzi * VALORE[g.bpm]),
     pulita: conta('perfetto') + conta('buono') === N, perfetti: conta('perfetto'), buoni: conta('buono'), errori: N - conta('perfetto') - conta('buono') };
 }
@@ -235,7 +266,7 @@ function fine() {
   dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
   salva(); ultima = { g, r }; chiudi();
   $('esitoTitolo').textContent = ['Quasi! Riprova', 'Ci sei quasi', 'Bravissimo ritmo', 'Ritmo perfetto'][r.stelle];
-  const muti = g.note.filter(n => n.esito === 'saltato').length, sordo = VOCE && muti >= g.note.length / 3;
+  const muti = g.note.filter(n => (INSIEME ? n.voce.esito : n.esito) === 'saltato').length, sordo = VOCE && muti >= g.note.length / 3;
   $('aiutoVoce').hidden = !sordo;
   if (VOCE) {
     // Quanto era forte la voce, sillaba per sillaba, rispetto alla soglia.
@@ -247,21 +278,29 @@ function fine() {
   $('esitoStelle').innerHTML = stelle(r.stelle);
   $('esitoPunti').textContent = r.punti + ' punti';
   $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
-  const veloce = g.bpm < 90 && apertaV(scelta, g.bpm + 10), dopo = scelta + 1 < SEQUENZE.length && aperta(scelta + 1);
-  $('novita').textContent = veloce && !primaV ? `Senza errori! Hai aperto la velocità ${g.bpm + 10}.` : dopo && !primaAperta ? `Hai aperto ${SEQUENZE[scelta + 1].nome}.` : prima && r.punti <= prima.punti ? `Il tuo record è ${prima.punti} punti.` : '';
-  $('piuVeloce').hidden = !veloce; $('piuVeloce').textContent = 'Prova a ' + (g.bpm + 10);
-  $('successiva').hidden = !dopo;
+  const giuste = chi => g.note.filter(n => buona(n[chi])).length;
+  $('esitoParti').hidden = !INSIEME;
+  if (INSIEME) $('esitoParti').textContent = `Voce a tempo ${giuste('voce')} su ${g.note.length}, dita ${giuste('dita')} su ${g.note.length}`;
+  const veloce = g.bpm < VELOCITA.at(-1) && apertaV(scelta, g.bpm + 10), dopo = scelta + 1 < SEQUENZE.length && aperta(scelta + 1);
+  $('novita').textContent = veloce && !primaV ? `Senza errori! Hai aperto la velocità ${g.bpm + 10}.` : dopo && !primaAperta ? `Hai aperto ${SEQUENZE[scelta + 1].nome}.` : !veloce && g.bpm < VELOCITA.at(-1) ? `Per salire a ${g.bpm + 10} serve una partita senza errori.` : prima && r.punti <= prima.punti ? `Il tuo record è ${prima.punti} punti.` : '';
+  $('piuVeloce').hidden = !veloce; $('piuVeloce').textContent = `Sali a ${g.bpm + 10}`;
+  $('successiva').hidden = !dopo; if (dopo) $('successiva').textContent = `Vai a ${SEQUENZE[scelta + 1].nome}`;
+  // Il passo avanti e' il tasto grande. Se la partita non e' bastata, il tasto grande e' Riprova.
+  const passo = veloce && r.pulita ? 'piuVeloce' : dopo && r.stelle >= 2 ? 'successiva' : 'riprova';
+  for (const id of ['piuVeloce', 'successiva', 'riprova']) $(id).className = id === passo ? 'grande' : 'piano';
+  $(passo).parentElement.prepend($(passo));
+  $('altroLivello').hidden = LIVELLO === 3 || r.stelle < 3; $('altroLivello').textContent = `Prova il livello ${LIVELLO + 1}`;
   $('misure').hidden = !dati.prove && !sordo;
   $('datiAscolto').textContent = g.ascolto ? 'Ascolto: ' + g.ascolto : '';
   if (dati.prove || sordo) {
-    const v = g.note.filter(n => n.scarto !== null).map(n => n.scarto * 1000), m = v.reduce((a, x) => a + x, 0) / (v.length || 1);
-    const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length || 1));
-    $('numeri').textContent = v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms${VOCE ? '' : ', tocchi in più ' + g.extra}` : 'Niente da misurare';
+    const misura = scarti => { const v = scarti.filter(x => x !== null).map(x => x * 1000), m = v.reduce((a, x) => a + x, 0) / (v.length || 1); return { v, m, sd: Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length || 1)) }; };
+    const { v, m, sd } = misura(g.note.map(n => n.scarto)), frase = chi => { const x = misura(g.note.map(n => n[chi].d)); return x.v.length ? `scarto medio ${x.m.toFixed(0)} ms, variabilità ${x.sd.toFixed(0)} ms` : 'niente da misurare'; };
+    $('numeri').textContent = INSIEME ? `Voce: ${frase('voce')}. Dita: ${frase('dita')}, tocchi in più ${g.extra}.` : v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms${VOCE ? '' : ', tocchi in più ' + g.extra}` : 'Niente da misurare';
     $('barre').innerHTML = g.note.map(n => `<i class="${n.esito}" style="--y:${n.scarto === null ? 0 : Math.max(-1, Math.min(1, n.scarto / .3))}"></i>`).join('');
   }
   mostra('esito');
 }
-const csv = () => `versione ${VERSIONE}, livello ${VOCE ? 1 : 2}${ultima.g.ascolto ? '\n' + ultima.g.ascolto : ''}\n` + 'sequenza,bpm,numero,sillaba,esito,scarto_ms\n' + ultima.g.note.map(n => [ultima.g.seq.nome, ultima.g.bpm, n.i + 1, n.s, n.esito, n.scarto === null ? '' : Math.round(n.scarto * 1000)].join(',')).join('\n');
+const csv = () => `versione ${VERSIONE}, livello ${LIVELLO}${ultima.g.ascolto ? '\n' + ultima.g.ascolto : ''}\n` + 'sequenza,bpm,numero,sillaba,esito,scarto_ms' + (ultima.g.note[0].voce ? ',voce,voce_ms,dita,dita_ms' : '') + '\n' + ultima.g.note.map(n => [ultima.g.seq.nome, ultima.g.bpm, n.i + 1, n.s, n.esito, n.scarto === null ? '' : Math.round(n.scarto * 1000), ...(n.voce ? [n.voce, n.dita].flatMap(p => [p.esito, p.d === null ? '' : Math.round(p.d * 1000)]) : [])].join(',')).join('\n');
 
 // ---------- regolazione del ritardo ----------
 let reg = null;
@@ -311,33 +350,15 @@ $('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI
 $('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
 $('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
 $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
-// Voce del telefono. Su iPhone: parlare subito dopo cancel() puo' far perdere la frase, e un oggetto
-// non conservato puo' sparire a meta'. Il file muto e la sessione 'playback' superano la levetta del silenzioso.
-$('leggi').onclick = () => {
-  if (lettura) return zitto();
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  Motore.senzaSilenzioso();
-  const u = new SpeechSynthesisUtterance($('istruzioni').textContent), mia = lettura = { u };
-  const voce = speechSynthesis.getVoices().find(v => /^it/i.test(v.lang)); if (voce) u.voice = voce;
-  u.lang = 'it-IT'; u.rate = .95; u.volume = 1;
-  const rinuncia = () => { if (lettura !== mia) return; zitto(); nonLegge = true; $('leggi').hidden = true; $('aiutoV').textContent = 'Questo telefono non riesce a leggere ad alta voce. Fatti leggere il testo da un grande.'; };
-  u.onstart = () => clearTimeout(mia.attesa);
-  u.onend = () => { if (lettura === mia) zitto(); };
-  u.onerror = rinuncia; mia.attesa = setTimeout(rinuncia, 4000);
-  $('leggi').textContent = 'Ferma';
-  if (speechSynthesis.paused) speechSynthesis.resume();
-  speechSynthesis.speak(u);
-};
-window.speechSynthesis?.getVoices(); // la prima chiamata fa caricare l'elenco delle voci
 // Un livello si apre senza ricaricare la pagina: cosi' il microfono si chiede una volta per visita.
 function livello(n) {
-  VOCE = n === 1; carica();
-  $('livello').textContent = VOCE ? 'Livello 1: Voce' : 'Livello 2: Dita';
-  $('sottotitolo').textContent = VOCE ? 'Di\' le quattro sillabe a tempo. Tocca i colori per sentirle. La voce non viene registrata.' : 'Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.';
-  $('istruzioni').textContent = VOCE ? 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando la pallina la tocca. Tieni il telefono vicino, senza cuffie.'
+  LIVELLO = n; VOCE = n !== 2; DITA = n !== 1; INSIEME = n === 3; carica();
+  $('livello').textContent = ['Livello 1: Voce', 'Livello 2: Dita', 'Livello 3: Voce e dita'][n - 1];
+  $('sottotitolo').textContent = INSIEME ? 'Di\' la sillaba e suonala con le dita, nello stesso momento. La voce non viene registrata.' : VOCE ? 'Di\' le quattro sillabe a tempo. Tocca i colori per sentirle. La voce non viene registrata.' : 'Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.';
+  $('istruzioni').textContent = INSIEME ? 'Quando la pallina tocca una sillaba, dilla forte e tocca il suo tasto insieme. Tieni il telefono vicino, senza cuffie.' : VOCE ? 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando la pallina la tocca. Tieni il telefono vicino, senza cuffie.'
     : 'Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la pallina cade sulla sua sillaba.';
   $('aiutoMisure').textContent = `Anticipo e ritardo di ogni ${VOCE ? 'sillaba' : 'tocco'} a fine partita`;
-  for (const e of document.querySelectorAll('.soloDita')) e.hidden = VOCE;
+  for (const e of document.querySelectorAll('.soloDita')) e.hidden = !DITA;
   for (const e of document.querySelectorAll('.soloVoce')) e.hidden = !VOCE;
   // Con il microfono acceso iPhone abbassa i suoni: nel livello 2 non serve.
   if (!VOCE && Orecchio.flusso) { Orecchio.spegni(); Motore.daRifare = true; }
@@ -345,10 +366,12 @@ function livello(n) {
 }
 $('vaiVoce').onclick = () => { history.pushState(1, ''); livello(1); };
 $('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); };
+$('vaiInsieme').onclick = () => { history.pushState(3, ''); livello(3); };
+$('altroLivello').onclick = () => { const n = LIVELLO + 1; history.replaceState(n, ''); livello(n); };
 $('casa').onclick = () => history.state ? history.back() : mostra('home');
 addEventListener('popstate', e => { chiudi(); e.state ? livello(e.state) : mostra('home'); });
 if (history.state) history.replaceState(null, '');
 const richiesto = +new URLSearchParams(location.search).get('livello');
-if (richiesto === 1 || richiesto === 2) livello(richiesto); else { livello(2); mostra('home'); }
+if ([1, 2, 3].includes(richiesto)) livello(richiesto); else { livello(2); mostra('home'); }
 
 }

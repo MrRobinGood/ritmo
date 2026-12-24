@@ -50,6 +50,9 @@ em.PUM,em.CI,em.ZA{color:#fff}
 #velocita button{background:#ece9f2;border-radius:18px;padding:12px 4px;display:grid;justify-items:center;min-height:112px}
 #velocita b{font-size:34px;line-height:1.100}#velocita [aria-pressed=true]{background:var(--ink);color:#fff}
 
+#silenzio .pagina{min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px}#silenzio .testa{position:absolute;top:18px;left:18px}
+#silenzio h1{font-size:clamp(60px,20vw,110px)}#silenzio p{margin:0;font-size:20px;max-width:24ch}
+#silenzioBarra{width:min(80vw,420px);height:18px;border-radius:9px;background:#ece9f2;overflow:hidden}#silenzioBarra i{display:block;height:100%;background:var(--ta);transform:scaleX(0);transform-origin:0 0}#silenzioBarra.va i{transform:none;transition:transform 8.4s linear}
 #gioco{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
 #alto{position:relative;padding:8px 0 12px}
 #alto .testa{margin:0;padding:0 12px;height:52px}
@@ -81,7 +84,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
 
 <main id="inizio">
   <header><h1>Il ritmo nel corpo</h1>
-    <p>Livello 2: suona le sillabe a tempo con le dita. Tocca i colori per sentirli. Se non senti niente, alza il volume e togli il silenzioso.</p>
+    <p id="sottotitolo">Livello 2: suona le sillabe a tempo con le dita. Tocca i colori per sentirli. Se non senti niente, alza il volume e togli il silenzioso.</p>
     <div class="riga"><button class="grande" id="via">Scegli e gioca</button><button class="piano" id="apriOpzioni">Per i grandi</button><a href="../" style="color:inherit;padding:12px 4px">Torna all'inizio</a></div>
   </header>
   <div class="quattro" id="poster"></div>
@@ -98,6 +101,9 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div id="velocita"></div><p id="aiutoV"></p>
   <button class="grande" id="gioca">Gioca</button></div></main>
 
+<main id="silenzio" hidden><div class="pagina"><div class="testa"><button class="piano" id="lascia">Indietro</button></div>
+  <h1 id="silenzioTitolo"></h1><p id="silenzioTesto" role="status"></p><div id="silenzioBarra"><i></i></div></div></main>
+
 <main id="gioco" hidden>
   <div id="alto"><div class="testa"><button class="piano" id="esci">Esci</button><div id="parola" aria-live="off"></div><span style="width:66px"></span></div>
     <div id="pista"><div id="nastro"></div></div><div id="binario"><div id="avanti"></div></div></div>
@@ -107,6 +113,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="testa"><button class="piano indietro">Sequenze</button></div>
   <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
   <p id="esitoConti"></p><p id="novita" style="font-weight:800"></p>
+  <p id="aiutoVoce" hidden>Ti ho sentito poco. Avvicina il telefono alla bocca e parla più forte.</p>
   <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva">Avanti</button></div>
   <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
 
@@ -114,14 +121,15 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="testa"><button class="piano indietro">Indietro</button></div><h1>Per i grandi</h1>
   <label class="voce"><span>Mancino<small>Scambia destra e sinistra</small></span><input type="checkbox" id="mancino"></label>
   <label class="voce"><span>Apri tutto<small>Tutte le sequenze e le velocità, per provare</small></span><input type="checkbox" id="tutto"></label>
-  <label class="voce"><span>Mostra le misure<small>Anticipo e ritardo di ogni tocco a fine partita</small></span><input type="checkbox" id="prove"></label>
-  <label class="voce"><span>Base</span><select id="base"><option value="musica">Musica</option><option value="metronomo">Solo metronomo</option></select></label>
-  <div style="padding:14px 0;border-bottom:2px solid #ece9f2"><b>Ritardo del telefono: <span id="ritardoN"></span></b>
+  <label class="voce"><span>Mostra le misure<small id="aiutoMisure">Anticipo e ritardo di ogni tocco a fine partita</small></span><input type="checkbox" id="prove"></label>
+  <label class="voce soloVoce"><span>Volume della base<small>Piano, se il telefono perde molte sillabe</small></span><select id="volumeVoce"><option value="1">Forte</option><option value="0.3">Piano</option></select></label>
+  <label class="voce soloDita"><span>Base</span><select id="base"><option value="musica">Musica</option><option value="metronomo">Solo metronomo</option></select></label>
+  <div class="soloDita" style="padding:14px 0;border-bottom:2px solid #ece9f2"><b>Ritardo del telefono: <span id="ritardoN"></span></b>
     <p>Se il gioco dice sempre "tardi" anche a chi va a tempo, regola qui. Con le cuffie Bluetooth va rifatto.</p>
     <div class="riga"><button class="piano" id="regola">Avvia i colpi</button><button class="grande" id="regTocca" disabled>Tocca</button></div><p id="regTesto"></p>
     <input type="range" id="ritardo" min="-150" max="350" step="5" aria-label="Ritardo in millisecondi"></div>
-  <p>Al computer: F e J per le mani, V e N per i piedi. Punti e stelle restano su questo dispositivo.</p>
+  <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle</button></div></main>
 
-<script src="motore.js"></script><script src="gioco.js"></script>
+<script src="motore.js"></script><script src="orecchio.js"></script><script src="gioco.js"></script>
 </body></html>

@@ -5,8 +5,10 @@ const PUNTI = { perfetto: 3, buono: 2 }, VALORE = { 70: 1, 80: 1.5, 90: 2 };
 const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
 
 // ---------- dati salvati sul telefono ----------
-const CHIAVE = 'ritmo-nel-corpo-l2';
-let dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0 };
+// Livello 1: si dicono le sillabe. Livello 2: si suonano con le dita.
+const VOCE = new URLSearchParams(location.search).get('livello') === '1';
+const CHIAVE = VOCE ? 'ritmo-nel-corpo-l1' : 'ritmo-nel-corpo-l2';
+let dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
 try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch (e) {} };
 const ris = (i, v) => dati.risultati[SEQUENZE[i].id + '-' + v];
@@ -25,6 +27,7 @@ const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
 function mostra(nome) {
   schermo = nome;
+  if (nome === 'inizio') Orecchio.spegni();
   for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
   document.body.dataset.schermo = nome;
 }
@@ -66,9 +69,10 @@ let pressioni = [];
 let avvio = false;
 async function gioca() {
   if (avvio) return; avvio = true;
-  try { await Motore.avvia(); } catch (e) { prepara(scelta); $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
+  try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce()) return; } catch (e) { prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
   chiudi();
-  gara = Motore.programma(SEQUENZE[scelta], bpm, { base: dati.base, ascolto: 2, melodia: 1.6 });
+  gara = Motore.programma(SEQUENZE[scelta], bpm, VOCE ? { base: 'voce', volume: dati.volumeVoce, ascolto: 2 } : { base: dati.base, ascolto: 2, melodia: 1.6 });
+  if (VOCE) Orecchio.ascolta(sentiVoce);
   for (const el of $('tasti').children) { el.classList.remove('acceso', 'attesa'); el.classList.toggle('fuori', !gara.seq.sillabe.includes(el.dataset.s)); }
   gara.extra = 0; gara.serie = 0;
   $('nastro').innerHTML = gara.note.map(n => `<em class="${n.s}">${n.s}</em>`).join('');
@@ -76,8 +80,40 @@ async function gioca() {
   $('parola').textContent = ''; $('avanti').style.transform = 'scaleX(0)';
   mostra('gioco'); cancelAnimationFrame(raf); raf = requestAnimationFrame(fotogramma);
 }
+// ---------- livello 1: la voce ----------
+async function preparaVoce() {
+  if (Orecchio.tara && Orecchio.tara.volume === dati.volumeVoce && Orecchio.nodo?.context === Motore.ctx && Orecchio.flusso.getAudioTracks()[0].readyState === 'live') return true;
+  mostra('silenzio'); $('silenzioTitolo').textContent = 'Microfono'; $('silenzioTesto').textContent = 'Se il telefono lo chiede, tocca Consenti.'; $('silenzioBarra').className = '';
+  await Orecchio.accendi(); if (schermo !== 'silenzio') return false;
+  $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioTesto').textContent = 'Resta in silenzio finché la riga si riempie. Ascolto la tua stanza.'; $('silenzioBarra').className = 'va';
+  const t = await Orecchio.taratura(dati.volumeVoce, dati.giro, () => schermo === 'silenzio');
+  if (t.misurato) { dati.giro = t.misurato; salva(); }
+  return true;
+}
+function erroreVoce(e) {
+  return e.message === 'uscita' ? '' : e.name === 'NotAllowedError' ? 'Il microfono è spento per questa pagina. Chiedi a un grande di consentirlo nelle impostazioni del browser.'
+    : e.name === 'NotFoundError' ? 'Non trovo un microfono su questo dispositivo.' : 'Il microfono si era fermato. Tocca di nuovo Gioca.';
+}
+// Conta il tempo, non quale sillaba. Un suono fuori tempo resta in sospeso: puo' essere un rumore,
+// e la sillaba giusta puo' ancora arrivare.
+function sentiVoce(t) {
+  if (!gara || schermo !== 'gioco' || t < gara.inizio - gara.b / 2) return;
+  let n = null;
+  for (const x of gara.note) if (!x.esito && (!n || Math.abs(x.t - t) < Math.abs(n.t - t))) n = x;
+  if (!n || Math.abs(n.t - t) > gara.b / 2) return;
+  const d = t - n.t, a = Math.abs(d), el = $('tasti').querySelector('.' + n.s);
+  el.classList.add('giu'); setTimeout(() => el.classList.remove('giu'), 110);
+  if (a <= TOLLERANZA.perfetto) { chiudiNota(n, 'perfetto', d); di(gara.serie >= 8 ? 'Perfetto! ' + gara.serie + ' di fila' : 'Perfetto!', 'si'); }
+  else if (a <= TOLLERANZA.buono) { chiudiNota(n, 'buono', d); di(d < 0 ? 'Buono, un filo prima' : 'Buono, un filo dopo', 'si'); }
+  else if (n.sospeso === undefined || a < Math.abs(n.sospeso)) n.sospeso = d;
+}
+function scaduta(n) {
+  if (n.sospeso === undefined) { chiudiNota(n, 'saltato', null); di(VOCE ? 'Non ti ho sentito' : 'Saltato', 'no'); }
+  else { chiudiNota(n, n.sospeso < 0 ? 'presto' : 'tardi', n.sospeso); di(n.sospeso < 0 ? 'Troppo presto' : 'Troppo tardi', 'no'); }
+}
+
 function chiudi() {
-  cancelAnimationFrame(raf);
+  Orecchio.suVoce = null; cancelAnimationFrame(raf);
   if (gara) { gara.canale.disconnect(); gara = null; }
 }
 function di(testo, tipo) {
@@ -90,7 +126,7 @@ function chiudiNota(n, esito, scarto) {
   if (PUNTI[esito]) gara.serie++; else gara.serie = 0;
 }
 function premi(s, perf) {
-  if (!Motore.ctx || schermo !== 'gioco' || !gara) return;
+  if (VOCE || !Motore.ctx || schermo !== 'gioco' || !gara) return;
   Motore.suona(s, 0, 1);
   const el = $('tasti').querySelector('.' + s);
   el.classList.add('giu'); setTimeout(() => el.classList.remove('giu'), 110);
@@ -128,9 +164,11 @@ function fotogramma() {
     el.firstElementChild.style.transform = `scale(${k})`;
     if (t > g.inizio - g.b) el.classList.toggle('acceso', !!mio && t >= prossima.t);
   }
-  for (const n of g.note) if (!n.esito && t > n.t + g.b / 2) { chiudiNota(n, 'saltato', null); di('Saltato', 'no'); }
+  // La voce arriva dal microfono con il ritardo del telefono: prima di chiudere una sillaba si aspetta.
+  const coda = VOCE ? Orecchio.tara.giro + .1 : 0;
+  for (const n of g.note) if (!n.esito && t > n.t + g.b / 2 + coda) scaduta(n);
   $('avanti').style.transform = `scaleX(${Math.max(0, Math.min(1, (t - g.inizio) / (g.fine - g.inizio)))})`;
-  if (t > g.fine + .25) return fine();
+  if (t > g.fine + .25 + coda) return fine();
   raf = requestAnimationFrame(fotogramma);
 }
 // Nell'ascolto resta a colori solo il tasto che suona. Nel conteggio tornano tutti quelli della sequenza.
@@ -149,6 +187,8 @@ function fine() {
   dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
   salva(); ultima = { g, r }; chiudi();
   $('esitoTitolo').textContent = ['Quasi! Riprova', 'Ci sei quasi', 'Bravissimo ritmo', 'Ritmo perfetto'][r.stelle];
+  const muti = g.note.filter(n => n.esito === 'saltato').length;
+  $('aiutoVoce').hidden = !VOCE || muti < g.note.length / 3;
   $('esitoStelle').innerHTML = stelle(r.stelle);
   $('esitoPunti').textContent = r.punti + ' punti';
   $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
@@ -160,7 +200,7 @@ function fine() {
   if (dati.prove) {
     const v = g.note.filter(n => n.scarto !== null).map(n => n.scarto * 1000), m = v.reduce((a, x) => a + x, 0) / (v.length || 1);
     const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length || 1));
-    $('numeri').textContent = v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms, tocchi in più ${g.extra}` : 'Nessun tocco registrato';
+    $('numeri').textContent = v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms${VOCE ? '' : ', tocchi in più ' + g.extra}` : 'Niente da misurare';
     $('barre').innerHTML = g.note.map(n => `<i class="${n.esito}" style="--y:${n.scarto === null ? 0 : Math.max(-1, Math.min(1, n.scarto / .3))}"></i>`).join('');
   }
   mostra('esito');
@@ -192,11 +232,12 @@ addEventListener('keydown', e => {
   const s = Object.keys(SILLABE).find(s => SILLABE[s].riga === k[1] && (dati.mancino ? 1 - SILLABE[s].lato : SILLABE[s].lato) === k[0]);
   premi(s, e.timeStamp);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && gara) { chiudi(); prepara(scelta); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { chiudi(); prepara(scelta); } Orecchio.spegni(); });
+$('lascia').onclick = () => prepara(scelta);
 // I quattro colori della prima schermata suonano: servono anche a controllare il volume.
 $('poster').onclick = async e => {
   const el = e.target.closest('.tasto'); if (!el) return;
-  try { if (Motore.ctx?.state !== 'running' || Motore.daRifare) await Motore.avvia(); Motore.suona(el.dataset.s); } catch (x) { return; }
+  try { if (Motore.ctx?.state !== 'running' || Motore.daRifare) await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); Motore.suona(el.dataset.s); } catch (x) { return; }
   el.classList.add('acceso', 'giu'); setTimeout(() => el.classList.remove('acceso', 'giu'), 160);
 };
 $('via').onclick = elenco; $('gioca').onclick = gioca; $('riprova').onclick = gioca;
@@ -208,11 +249,19 @@ $('esci').onclick = () => { chiudi(); prepara(scelta); };
 for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco })[schermo]();
 $('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('regTesto').textContent = ''; mostra('opzioni'); };
 for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
+$('volumeVoce').value = dati.volumeVoce; $('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
 $('base').onchange = e => { dati.base = e.target.value; salva(); };
 $('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI(); };
 $('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
 $('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
 $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
 $('leggi').onclick = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('istruzioni').textContent); u.lang = 'it-IT'; u.rate = .95; speechSynthesis.speak(u); } catch (e) {} };
+if (VOCE) {
+  document.title = 'Il ritmo nel corpo, livello 1';
+  $('sottotitolo').textContent = 'Livello 1: di\' le sillabe a tempo con la voce. La voce non viene registrata.';
+  $('istruzioni').textContent = 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando entra nel riquadro bianco. Tieni il telefono vicino, senza cuffie.';
+  $('aiutoMisure').textContent = 'Anticipo e ritardo di ogni sillaba a fine partita';
+}
+for (const e of document.querySelectorAll(VOCE ? '.soloDita' : '.soloVoce')) e.hidden = true;
 disponi(); mostra('inizio');
 }

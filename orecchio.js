@@ -14,7 +14,7 @@ const Orecchio = {
     this.sorgente = c.createMediaStreamSource(this.flusso);
     const muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
     try {
-      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.03'); this.modulo = c; }
+      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.04'); this.modulo = c; }
       this.nodo = new AudioWorkletNode(c, 'orecchio'); this.nodo.port.onmessage = e => this.arrivo(e.data);
     } catch (e) { // telefoni senza AudioWorklet
       this.nodo = c.createScriptProcessor(256, 2, 1);
@@ -25,6 +25,15 @@ const Orecchio = {
     const [a, b, d] = [f('highpass', 150, -3), f('lowpass', 1000, -5.3), f('lowpass', 1000, 2.3)], due = c.createChannelMerger(2);
     this.sorgente.connect(a); a.connect(b); b.connect(d); d.connect(due, 0, 0); this.sorgente.connect(due, 0, 1);
     due.connect(this.nodo); this.nodo.connect(muto);
+    this.arrivati = this.vita = this.aperto = performance.now();
+  },
+  // Il telefono puo' chiudere il microfono da solo: traccia finita, traccia muta, misure che non
+  // arrivano piu', oppure solo zeri esatti (un microfono vero ha sempre un po' di fruscio).
+  chiuso() {
+    const t = this.flusso?.getAudioTracks()[0], ora = performance.now();
+    if (!t || t.readyState !== 'live') return true;
+    if (!t.muted) this.aperto = ora;
+    return ora - this.aperto > 1200 || ora - this.arrivati > 1200 || ora - this.vita > 3000;
   },
   spegni() {
     this.flusso?.getTracks().forEach(t => t.stop()); this.sorgente?.disconnect(); this.nodo?.disconnect();
@@ -32,8 +41,10 @@ const Orecchio = {
   },
 
   arrivo(l) {
+    this.arrivati = performance.now();
     for (let i = 0; i < l.length; i += 3) {
       const t = l[i], e = l[i + 1];
+      if (l[i + 2] > 0) this.vita = this.arrivati;
       this.campioni?.push([t, e, l[i + 2]]);
       if (!this.suVoce) continue;
       // Una sillaba comincia quando l'energia supera la soglia dopo almeno 80 ms di calma.
@@ -52,7 +63,7 @@ const Orecchio = {
   async taratura(volume, giroNoto, continua, disturbo) {
     const c = Motore.ctx, quantile = (v, q) => { const a = [...v].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : 0; };
     const max = v => v.reduce((a, x) => Math.max(a, x), 0);
-    const attesa = async s => { for (const fine = performance.now() + s * 1000; performance.now() < fine;) { await new Promise(r => setTimeout(r, Math.min(100, Math.max(0, fine - performance.now())))); if (!continua()) throw new Error('uscita'); } if (this.campioni && !this.campioni.length) { this.spegni(); Motore.daRifare = true; throw new Error('microfono fermo'); } };
+    const attesa = async s => { for (const fine = performance.now() + s * 1000; performance.now() < fine;) { await new Promise(r => setTimeout(r, Math.min(100, Math.max(0, fine - performance.now())))); if (!continua()) throw new Error('uscita'); } if (this.chiuso()) { this.spegni(); Motore.daRifare = true; throw new Error('microfono fermo'); } };
     const picchi = (t0, passo, n) => Array.from({ length: n }, (_, i) => max(this.campioni.filter(x => x[0] >= t0 + i * passo && x[0] < t0 + (i + 1) * passo).map(x => x[1])));
     // Voce sopra il fondo: pochi momenti molto piu' forti degli altri.
     const parla = (alto, basso) => alto > .006 && alto > basso * 4;

@@ -27,7 +27,10 @@ const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 
 // ---------- schermate ----------
 let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
+let nonLegge = !window.speechSynthesis, lettura = null;
+function zitto() { if (!lettura) return; clearTimeout(lettura.attesa); lettura = null; speechSynthesis.cancel(); $('leggi').textContent = 'Leggimelo'; }
 function mostra(nome) {
+  zitto();
   schermo = nome;
   for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
   document.body.dataset.schermo = nome;
@@ -62,6 +65,9 @@ function prepara(i) {
   }).join('');
   const prossima = VELOCITA.find(v => !apertaV(i, v));
   $('aiutoV').textContent = prossima ? `Fai una partita senza errori a ${prossima - 10} per aprire ${prossima}.` : 'Tutte le velocità sono aperte.';
+  $('aiutoV').className = '';
+  // Con il microfono acceso iPhone legge a volume bassissimo: il tasto c'e' solo quando puo' funzionare.
+  $('leggi').hidden = nonLegge || !!Orecchio.flusso;
   mostra('pronti');
 }
 
@@ -84,7 +90,7 @@ async function gioca() {
 }
 // ---------- livello 1: la voce ----------
 async function preparaVoce() {
-  if (Orecchio.tara && Orecchio.tara.volume === dati.volumeVoce && Orecchio.nodo?.context === Motore.ctx && Orecchio.flusso.getAudioTracks()[0].readyState === 'live') return true;
+  if (Orecchio.tara && Orecchio.tara.volume === dati.volumeVoce && Orecchio.nodo?.context === Motore.ctx && !Orecchio.chiuso() && !Orecchio.flusso.getAudioTracks()[0].muted) return true;
   mostra('silenzio'); $('silenzioTitolo').textContent = 'Microfono'; $('silenzioTesto').textContent = 'Se il telefono lo chiede, tocca Consenti.'; $('silenzioBarra').className = '';
   await Orecchio.accendi(); if (schermo !== 'silenzio') return false;
   $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioTesto').textContent = 'Resta in silenzio finché la riga si riempie. Ascolto la tua stanza.'; $('silenzioBarra').className = 'va';
@@ -94,6 +100,11 @@ async function preparaVoce() {
   });
   if (t.misurato) { dati.giro = t.misurato; salva(); }
   return true;
+}
+// Microfono chiuso a meta' partita: ci si ferma senza punteggio. Riaprirlo richiede un tocco.
+function microfonoChiuso() {
+  chiudi(); Orecchio.spegni(); Motore.daRifare = true; prepara(scelta);
+  $('aiutoV').textContent = 'Il microfono si è chiuso, quindi questa partita non conta. Tocca Gioca: lo riapro e si ricomincia.'; $('aiutoV').className = 'avviso';
 }
 function erroreVoce(e) {
   return e.name === 'NotAllowedError' ? 'Il microfono è spento per questa pagina. Chiedi a un grande di consentirlo nelle impostazioni del browser.'
@@ -182,6 +193,7 @@ function premi(s, perf) {
 }
 function fotogramma() {
   if (!gara) return;
+  if (VOCE && Orecchio.chiuso()) return microfonoChiuso();
   const g = gara, t = Motore.sentito();
   pallina(g, t);
   // Annuncio: ascolto, conteggio, poi gioco.
@@ -299,10 +311,24 @@ $('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI
 $('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
 $('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
 $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
-$('leggi').onclick = () => { try {
-  // Con l'audio impostato per il microfono, iPhone legge a volume bassissimo.
-  if (!Orecchio.flusso && navigator.audioSession) navigator.audioSession.type = 'playback';
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('istruzioni').textContent); u.lang = 'it-IT'; u.rate = .95; u.volume = 1; speechSynthesis.speak(u); } catch (e) {} };
+// Voce del telefono. Su iPhone: parlare subito dopo cancel() puo' far perdere la frase, e un oggetto
+// non conservato puo' sparire a meta'. Il file muto e la sessione 'playback' superano la levetta del silenzioso.
+$('leggi').onclick = () => {
+  if (lettura) return zitto();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  Motore.senzaSilenzioso();
+  const u = new SpeechSynthesisUtterance($('istruzioni').textContent), mia = lettura = { u };
+  const voce = speechSynthesis.getVoices().find(v => /^it/i.test(v.lang)); if (voce) u.voice = voce;
+  u.lang = 'it-IT'; u.rate = .95; u.volume = 1;
+  const rinuncia = () => { if (lettura !== mia) return; zitto(); nonLegge = true; $('leggi').hidden = true; $('aiutoV').textContent = 'Questo telefono non riesce a leggere ad alta voce. Fatti leggere il testo da un grande.'; };
+  u.onstart = () => clearTimeout(mia.attesa);
+  u.onend = () => { if (lettura === mia) zitto(); };
+  u.onerror = rinuncia; mia.attesa = setTimeout(rinuncia, 4000);
+  $('leggi').textContent = 'Ferma';
+  if (speechSynthesis.paused) speechSynthesis.resume();
+  speechSynthesis.speak(u);
+};
+window.speechSynthesis?.getVoices(); // la prima chiamata fa caricare l'elenco delle voci
 // Un livello si apre senza ricaricare la pagina: cosi' il microfono si chiede una volta per visita.
 function livello(n) {
   VOCE = n === 1; carica();

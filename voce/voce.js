@@ -23,7 +23,7 @@ async function microfono(eco) {
   conEco = eco; const c = Motore.ctx;
   sorgente = c.createMediaStreamSource(flusso); muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
   try {
-    if (microfono.pronto !== c) { await c.audioWorklet.addModule('mic-worklet.js'); microfono.pronto = c; }
+    if (microfono.pronto !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.02'); microfono.pronto = c; }
     nodo = new AudioWorkletNode(c, 'orecchio'); nodo.port.onmessage = e => arrivo(e.data);
   } catch (e) { // telefoni senza AudioWorklet
     nodo = c.createScriptProcessor(256, 2, 1);
@@ -76,7 +76,7 @@ async function ascoltaStanza() {
   campioni = []; ascolta = true; await attesa(1);
   controllaMicrofono(); const rumore = quantile(campioni.map(x => x[1]), .95), rumoreTutto = quantile(campioni.map(x => x[2]), .95);
   campioni = []; const t0 = c.currentTime + .3, colpi = [0, 1, 2, 3, 4, 5].map(i => t0 + i * .6);
-  colpi.forEach(t => Motore.suona('clicForte', t, 1)); await attesa(4.300);
+  colpi.forEach(t => Motore.suona('clicForte', t, 1, 1, c.destination)); await attesa(4.300);
   const ritardi = colpi.map(t => { const f = campioni.filter(x => x[0] >= t && x[0] < t + .5), m = Math.max(...f.map(x => x[2])); return m > rumoreTutto * 4 ? f.find(x => x[2] > m * .4)[0] - t : null; }).filter(x => x !== null);
   const andata = ritardi.length >= 4 ? mediana(ritardi) : null;
   await microfono(eco); let rientro = 0;

@@ -27,6 +27,7 @@ em.PUM,em.CI,em.ZA{color:#fff}
 
 #inizio{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
 #inizio header{padding:22px 20px 20px;display:grid;gap:12px;justify-items:start;width:100%;max-width:760px;margin:auto}
+.versione{font-size:12px;opacity:.75}
 #inizio p{margin:0;max-width:36ch}
 .riga{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .quattro{display:grid;grid-template:1fr 1fr/1fr 1fr;height:100%;min-height:0}
@@ -85,7 +86,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
 <main id="inizio">
   <header><h1>Il ritmo nel corpo</h1>
     <p id="sottotitolo">Livello 2: suona le sillabe a tempo con le dita. Tocca i colori per sentirli. Se non senti niente, alza il volume e togli il silenzioso.</p>
-    <div class="riga"><button class="grande" id="via">Scegli e gioca</button><button class="piano" id="apriOpzioni">Per i grandi</button><a href="../" style="color:inherit;padding:12px 4px">Torna all'inizio</a></div>
+    <div class="riga"><button class="grande" id="via">Scegli e gioca</button><button class="piano" id="apriOpzioni">Per i grandi</button><a href="../" style="color:inherit;padding:12px 4px">Torna all'inizio</a></div><small class="versione"></small>
   </header>
   <div class="quattro" id="poster"></div>
 </main>
@@ -113,9 +114,9 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="testa"><button class="piano indietro">Sequenze</button></div>
   <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
   <p id="esitoConti"></p><p id="novita" style="font-weight:800"></p>
-  <p id="aiutoVoce" hidden>Ti ho sentito poco. Avvicina il telefono alla bocca e parla più forte.</p>
+  <p id="aiutoVoce" hidden>Ti ho sentito poco. La prossima volta riascolto la stanza: resta in silenzio finché la riga si riempie, poi parla forte.</p>
   <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva">Avanti</button></div>
-  <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
+  <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
 
 <main id="opzioni" hidden><div class="pagina">
   <div class="testa"><button class="piano indietro">Indietro</button></div><h1>Per i grandi</h1>
@@ -131,5 +132,5 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle</button></div></main>
 
-<script src="motore.js"></script><script src="orecchio.js"></script><script src="gioco.js"></script>
+<script src="motore.js?v=0.02"></script><script src="orecchio.js?v=0.02"></script><script src="gioco.js?v=0.02"></script>
 </body></html>

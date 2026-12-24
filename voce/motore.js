@@ -12,6 +12,7 @@ const SEQUENZE = [
   'PUM TA CI', 'CI TA PUM', 'TA CI ZA', 'ZA CI TA',
   'PUM TA ZA CI', 'TA PUM CI ZA', 'CI ZA PUM TA', 'ZA CI TA PUM',
 ].map((nome, i) => ({ id: 's' + (i + 1), nome, sillabe: nome.split(' ') }));
+const VERSIONE = '0.02'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
 const VELOCITA = [70, 80, 90];
 const RIPETIZIONI = 8;
 // Per usare suoni registrati: mettere i WAV accanto alla pagina e scrivere qui il nome del file.
@@ -43,7 +44,7 @@ const Motore = {
   // Con la levetta del silenzioso iPhone spegne Web Audio ma non i file audio:
   // un file muto in riproduzione tiene accesi anche i suoni del gioco.
   senzaSilenzioso() {
-    if (!this.muto) { this.muto = new Audio('silenzio.wav'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
+    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.02'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
     if (this.muto.paused) this.muto.play().catch(() => {});
   },
 
@@ -72,6 +73,17 @@ const Motore = {
     const acuto = () => { const n = R(), h = n - a; a = n; const k = h - b; b = h; return k * .4; };
     this.suoni.CI = this.buffer(.07, t => .95 * acuto() * Math.exp(-t * 65));
     this.suoni.ZA = this.buffer(.26, t => .8 * acuto() * Math.exp(-t * 9) * (t < .2 ? 1 : Math.exp(-(t - .2) * 120)));
+    // L'altoparlante del telefono e' debole: si alzano le code dei suoni lasciando fermo il picco.
+    for (const [s, spinta] of [['PUM', 4], ['TA', 4], ['CI', 3], ['ZA', 4]]) {
+      const d = this.suoni[s].getChannelData(0); let m = 0;
+      for (const x of d) m = Math.max(m, Math.abs(x));
+      for (let i = 0; i < d.length; i++) d[i] = .95 * Math.tanh(spinta * d[i] / m) / Math.tanh(spinta);
+    }
+    // Uscita con limite morbido: piu' suoni insieme non gracchiano. Non aggiunge ritardo.
+    const curva = new Float32Array(2049);
+    for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 3, a = Math.abs(x); curva[i] = Math.sign(x) * (a < .7 ? a : .7 + .29 * Math.tanh((a - .7) / .29)); }
+    this.uscita = this.ctx.createWaveShaper(); this.uscita.curve = curva;
+    const entra = this.ctx.createGain(); entra.gain.value = 1 / 3; entra.connect(this.uscita); this.uscita.connect(this.ctx.destination); this.uscita = entra;
     this.suoni.clic = this.buffer(.04, t => .6 * Math.sin(T * 1500 * t) * Math.exp(-t * 130));
     this.suoni.clicForte = this.buffer(.05, t => .8 * Math.sin(T * 2100 * t) * Math.exp(-t * 110));
     this.suoni.basso = this.buffer(.5, t => (.6 * Math.sin(T * 110 * t) + .28 * Math.sin(T * 220 * t) + .12 * Math.sin(T * 330 * t)) * Math.min(1, t * 200) * Math.exp(-t * 6));
@@ -87,7 +99,7 @@ const Motore = {
   suona(nome, quando = 0, volume = 1, passo = 1, verso) {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = this.suoni[nome]; s.playbackRate.value = passo; g.gain.value = volume;
-    s.connect(g); g.connect(verso || this.ctx.destination); s.start(quando);
+    s.connect(g); g.connect(verso || this.uscita); s.start(quando);
   },
 
   // Programma in anticipo tutta la partita: ascolto, conteggio, ripetizioni.
@@ -95,7 +107,9 @@ const Motore = {
   // base: 'musica' | 'metronomo' | 'voce' | 'luci'
   programma(seq, bpm, { base = 'musica', volume = 1, ascolto = 0, melodia = 1 } = {}) {
     const b = 60 / bpm, n = seq.sillabe.length, battuta = n === 3 ? 3 : 4;
-    const canale = this.ctx.createGain(); canale.gain.value = volume; canale.connect(this.ctx.destination);
+    const canale = this.ctx.createGain(); canale.gain.value = volume;
+    // La base della voce non passa dal limite: deformarla creerebbe suoni bassi, confusi con la voce.
+    canale.connect(base === 'voce' ? this.ctx.destination : this.uscita);
     const t0 = this.ctx.currentTime + .35;
     const inizioConto = t0 + ascolto * battuta * b, inizio = inizioConto + battuta * b;
     for (let i = 0; i < ascolto * battuta; i++) { this.suona(seq.sillabe[i % n], t0 + i * b, .9, 1, canale); this.suona('clic', t0 + i * b, .25, 1, canale); }
@@ -107,10 +121,10 @@ const Motore = {
       note.push({ i, t, s: seq.sillabe[i % n], esito: null, scarto: null });
       if (base === 'luci') continue;
       if (base === 'voce') {
-        const r = radici[Math.floor(i / battuta) % 4];
-        this.suona('colpoAlto', t, i % battuta ? .6 : .85, i % battuta ? 1 : 1.25, canale);
-        this.suona('campanella', t, .5, r * arp[(2 * i) % 8], canale);
-        this.suona('campanella', t + b / 2, .32, r * arp[(2 * i + 1) % 8], canale);
+        const r = radici[Math.floor(i / battuta) % 4] * 1.26; // nessuna nota sotto i 2000 Hz
+        this.suona('colpoAlto', t, i % battuta ? .55 : .7, i % battuta ? 1 : 1.25, canale);
+        this.suona('campanella', t, .4, r * arp[(2 * i) % 8], canale);
+        this.suona('campanella', t + b / 2, .3, r * arp[(2 * i + 1) % 8], canale);
         continue;
       }
       this.suona(i % battuta ? 'clic' : 'clicForte', t, base === 'musica' ? .3 : .8, 1, canale);
@@ -135,3 +149,4 @@ const Motore = {
   },
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { Motore.daRifare = true; Motore.muto?.pause(); } });
+for (const e of document.querySelectorAll('.versione')) e.textContent = 'versione ' + VERSIONE;

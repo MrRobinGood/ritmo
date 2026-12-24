@@ -14,7 +14,7 @@ const Orecchio = {
     this.sorgente = c.createMediaStreamSource(this.flusso);
     const muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
     try {
-      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js'); this.modulo = c; }
+      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.02'); this.modulo = c; }
       this.nodo = new AudioWorkletNode(c, 'orecchio'); this.nodo.port.onmessage = e => this.arrivo(e.data);
     } catch (e) { // telefoni senza AudioWorklet
       this.nodo = c.createScriptProcessor(256, 2, 1);
@@ -46,20 +46,41 @@ const Orecchio = {
   ascolta(f) { this.forte = this.ultimo = -9; this.suVoce = f; },
 
   // Silenzio per circa 8 secondi: rumore della stanza, ritardo del telefono, quanto rientra la base.
+  // Se qualcuno parla in quel momento la soglia verrebbe troppo alta e poi il gioco non sentirebbe
+  // piu' niente: allora si ricomincia (disturbo() avvisa il bambino), fino a tre volte.
   // continua() dice se il bambino e' ancora su questa schermata.
-  async taratura(volume, giroNoto, continua) {
+  async taratura(volume, giroNoto, continua, disturbo) {
     const c = Motore.ctx, quantile = (v, q) => { const a = [...v].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : 0; };
+    const max = v => v.reduce((a, x) => Math.max(a, x), 0);
     const attesa = async s => { await new Promise(r => setTimeout(r, s * 1000)); if (!continua()) throw new Error('uscita'); if (this.campioni && !this.campioni.length) { this.spegni(); Motore.daRifare = true; throw new Error('microfono fermo'); } };
-    this.suVoce = null; this.campioni = []; await attesa(.8);
-    const rumore = quantile(this.campioni.map(x => x[1]), .95), tutto = quantile(this.campioni.map(x => x[2]), .95);
-    this.campioni = []; const t0 = c.currentTime + .2, colpi = [0, 1, 2, 3, 4].map(i => t0 + i * .5);
-    colpi.forEach(t => Motore.suona('clicForte', t, 1)); await attesa(3);
-    const ritardi = colpi.map(t => { const f = this.campioni.filter(x => x[0] >= t && x[0] < t + .45), m = Math.max(...f.map(x => x[2])); return m > tutto * 4 ? f.find(x => x[2] > m * .4)[0] - t : null; }).filter(x => x !== null);
-    const misurato = ritardi.length >= 3 ? quantile(ritardi, .5) : null;
-    this.campioni = []; const p = Motore.programma(SEQUENZE[0], 90, { base: 'voce', volume });
-    try { await attesa(4.6); } finally { p.canale.disconnect(); }
-    const rientro = Math.max(...this.campioni.map(x => x[1])); this.campioni = null;
-    this.tara = { volume, rumore, rientro, misurato, giro: misurato ?? giroNoto ?? .15, soglia: Math.max(rumore * 4, rientro * 1.6, .004) };
-    return this.tara;
+    const picchi = (t0, passo, n) => Array.from({ length: n }, (_, i) => max(this.campioni.filter(x => x[0] >= t0 + i * passo && x[0] < t0 + (i + 1) * passo).map(x => x[1])));
+    // Voce sopra il fondo: pochi momenti molto piu' forti degli altri.
+    const parla = (alto, basso) => alto > .006 && alto > basso * 4;
+    this.suVoce = null;
+    for (let giro = 1; ; giro++) {
+      const ultimo = giro === 3, rifai = async () => { disturbo(); this.campioni = null; await attesa(1.6); };
+      this.campioni = null; await attesa(.05); this.campioni = [];
+      for (let i = 0; i < 30 && !this.campioni.length; i++) { await new Promise(r => setTimeout(r, 100)); if (!continua()) throw new Error('uscita'); }
+      await attesa(.3); // i primi istanti del microfono hanno spesso uno scatto
+      this.campioni = []; await attesa(.8);
+      const v = this.campioni.map(x => x[1]), rumore = quantile(v, ultimo ? .5 : .95), tutto = quantile(this.campioni.map(x => x[2]), ultimo ? .5 : .95);
+      if (!ultimo && parla(max(v), quantile(v, .5))) { await rifai(); continue; }
+      this.campioni = []; const t0 = c.currentTime + .2, colpi = [0, 1, 2, 3, 4].map(i => t0 + i * .5);
+      colpi.forEach(t => Motore.suona('clicForte', t, 1, 1, c.destination)); await attesa(3);
+      const ritardi = colpi.map(t => { const f = this.campioni.filter(x => x[0] >= t && x[0] < t + .45), m = max(f.map(x => x[2])); return m > tutto * 4 ? f.find(x => x[2] > m * .4)[0] - t : null; }).filter(x => x !== null);
+      const misurato = ritardi.length >= 3 ? quantile(ritardi, .5) : null, colpoTipico = picchi(t0, .5, 5);
+      // Fra un colpo e l'altro ci deve essere silenzio.
+      const pause = misurato === null ? 0 : max(colpi.map(t => max(this.campioni.filter(x => x[0] > t + misurato + .18 && x[0] < t + misurato + .42).map(x => x[1]))));
+      if (!ultimo && (parla(max(colpoTipico), quantile(colpoTipico, .5)) || parla(pause, rumore * 1.5))) { await rifai(); continue; }
+      this.campioni = []; const p = Motore.programma(SEQUENZE[0], 90, { base: 'voce', volume });
+      try { await attesa(4.6); } finally { p.canale.disconnect(); }
+      // Quanto deve rientrare la base si sa gia' dai colpi: molto di piu' vuol dire che qualcuno parla.
+      const base = picchi(p.inizioConto, p.b / 2, 12);
+      if (!ultimo && parla(max(base), Math.max(quantile(colpoTipico, .5) * volume, rumore))) { await rifai(); continue; }
+      // Il conteggio e' piu' basso di tono e finisce prima che si parli: conta solo la base vera.
+      const rientro = max(base.slice(8)); this.campioni = null;
+      this.tara = { volume, rumore, rientro, misurato, tentativi: giro, giro: misurato ?? giroNoto ?? .15, soglia: Math.max(rumore * 5, rientro * 3, .008) };
+      return this.tara;
+    }
   },
 };

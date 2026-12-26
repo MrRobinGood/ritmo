@@ -62,15 +62,22 @@ em.PUM,em.CI,em.ZA{color:#fff}
 .borsa{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:99px;padding:8px 16px 8px 12px;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.borsa svg{width:22px;fill:#ffc51f}
 #guadagno{font-size:22px;color:#14803c}
 #chi h1{margin:20px 0 16px}#campoNome{display:block;width:100%;font:800 32px Outfit,system-ui,sans-serif;padding:14px 18px;border:3px solid var(--ink);border-radius:18px;margin-bottom:16px}
-#scelta h1{margin:6px 0 0}#lista h2{display:flex;justify-content:space-between;align-items:center;font-size:22px;margin:22px 0 10px}#lista h2 .stelle{font-size:18px}
-.carte{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,45%),1fr));gap:12px}
-.seq{display:grid;grid-template-rows:88px 40px;background:#f3f1f7;border-radius:20px;overflow:hidden;padding:0}.seq .stelle{place-self:center}.seq .stelle svg{width:26px}
-.seq:disabled{opacity:1;grid-template-rows:64px;align-self:center}.seq:disabled em{background:#dcd8e4;color:#aaa4b6}
-.bande{display:grid}.n2{grid-template-columns:1fr 1fr}.n3{grid-template-columns:1fr 1fr 1fr}.n4{grid-template:1fr 1fr/1fr 1fr}
-.bande em{display:grid;place-items:center;font-size:24px}.n3 em{font-size:20px}.n4 em{font-size:19px}.seq:disabled em+em{box-shadow:-1px 0 #cbc6d6}
-.seq:active:not(:disabled){transform:scale(.96)}
-.prossimo{background:var(--ink)}.prossimo .stelle svg{fill:#6a6478}.prossimo .stelle .piena{fill:#ff9d00}.seq.prossimo{box-shadow:0 0 0 4px var(--ink)}
-@media(prefers-reduced-motion:no-preference){.prossimo{animation:invito 1.700s ease-in-out infinite}@keyframes invito{50%{box-shadow:0 0 0 4px var(--ink),0 0 0 10px #ffc51f}}}
+body[data-schermo=scelta]{background:var(--basso)}
+#scelta{min-height:100dvh;background:linear-gradient(var(--alto),var(--basso));color:#fff}
+#scelta .testa{position:sticky;top:0;z-index:3;margin:0;padding:10px 16px;background:var(--basso)}#scelta .freccia{color:var(--ink)}#scelta .borsa{background:#ffffff24}#scelta .borsa,#livelloScelta{font-size:16px;white-space:nowrap}
+#lista{position:relative;width:100%;max-width:520px;margin:auto}#lista .fondo{display:block;width:100%;overflow:visible}
+.via{fill:none;stroke:#fff;stroke-opacity:.3;stroke-width:5;stroke-dasharray:1 13;stroke-linecap:round;stroke-linejoin:round}.fatta{stroke:#ffc51f;stroke-opacity:1;stroke-dasharray:none}
+.seq{position:absolute;width:41.030%;aspect-ratio:1;padding:0;margin:0;translate:-50% -50%;border-radius:50%;pointer-events:none}.seq svg{display:block;width:100%;overflow:visible}.seq:disabled{opacity:1}
+.seq:not(:disabled) .spicchio{pointer-events:auto}.seq:active:not(:disabled) svg{transform:scale(.94)}.seq:focus-visible{outline-color:#ffc51f}
+.spicchio{background:none}.spicchio path{transition:fill .25s}.spicchio text{font-weight:800;text-anchor:middle;fill:#fff}.spicchio.TA text,.spicchio.CI text{fill:var(--ink)}
+.spicchio.PUM path{fill:var(--pum)}.spicchio.TA path{fill:var(--ta)}.spicchio.CI path{fill:var(--ci)}.spicchio.ZA path{fill:var(--za)}
+.seq:disabled .spicchio path{fill:#4b4870}.seq:disabled .spicchio:nth-child(even) path{fill:#433f66}.seq:disabled .spicchio text{fill:#aca8cc}
+.ombra{fill:#000;opacity:.13;pointer-events:none}.orbita{fill:none;stroke:#fff;stroke-opacity:.28;stroke-width:2}.luna{fill:var(--basso);stroke:#ffffffa0;stroke-width:1.800}.luna.presa{fill:#ffc51f;stroke:#ffc51f}
+.prossimo .orbita{stroke:#ffc51f;stroke-opacity:1;stroke-width:5}
+@media(prefers-reduced-motion:no-preference){.prossimo svg{animation:invito 1.500s ease-in-out infinite}@keyframes invito{50%{transform:scale(1.060)}}.fuoco{transform-origin:0 26px;transform:scaleY(.35)}.vola .fuoco{animation:fuoco .14s linear infinite alternate}@keyframes fuoco{from{transform:scaleY(.8)}to{transform:scaleY(1.350)}}}
+#lista h2{position:absolute;left:50%;translate:-50% -50%;margin:0;display:flex;align-items:center;gap:14px;white-space:nowrap;font-size:19px;padding:7px 18px;border-radius:99px;background:#fff;color:var(--ink)}#lista h2 .stelle{font-size:17px}
+#lista h2:not(.base){left:28%}#lista h2.traguardo{top:42px;left:50%;background:#ffffff24;color:#fff}#lista h2.preso{font-size:24px;background:#ffc51f;color:var(--ink)}
+#razzo{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}#razzo svg{position:absolute;width:38px;left:-19px;top:-29px;overflow:visible}
 #titoloSeq{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
 #pronti .pagina{text-align:center}#istruzioni{max-width:32ch;margin:16px auto 0}
 #titoloSeq em{font-size:clamp(26px,8vw,46px);padding:8px clamp(10px,3.600vw,18px);border-radius:16px}
@@ -127,7 +134,10 @@ em.PUM,em.CI,em.ZA{color:#fff}
 @media(prefers-reduced-motion:no-preference){.passo svg{animation:spinta 1s ease-in-out infinite}@keyframes spinta{50%{transform:scale(1.180)}}}
 #apre{position:fixed;inset:0;overflow:hidden;background:#ffc51f;display:grid;align-content:center;justify-items:center;gap:34px;padding:20px;text-align:center}#apre h1{font-size:clamp(40px,12vw,64px)}
 #premi{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%}.premio{width:min(100%,290px);border-radius:28px;overflow:hidden;border:7px solid #fff;background:#fff}
-#premi .bande{height:clamp(96px,20vh,150px);font-size:18px}#premi em{font-size:clamp(28px,9vw,40px);transition:background .25s,color .25s}#premi .n3 em{font-size:28px}#premi .n4 em{font-size:26px}#premi em.grigia{background:#c9c4d4;color:#958ea6}
+.bande{display:grid}.bande em{display:grid;place-items:center}
+#premi .bande{height:clamp(96px,20vh,150px);font-size:18px}#premi em{font-size:clamp(28px,9vw,40px);transition:background .25s,color .25s}#premi em.grigia{background:#c9c4d4;color:#958ea6}
+#apre.cielo{background:linear-gradient(var(--alto),var(--basso));color:#fff}.cielo #apreAvanti{background:#ffc51f;color:var(--ink)}
+.premio.tondo{border:0;background:none;overflow:visible;border-radius:0;width:min(74%,280px)}.tondo svg{display:block;width:100%}.tondo .grigia path{fill:#c9c4d4}.tondo .grigia text,.tondo .grigia.TA text,.tondo .grigia.CI text{fill:#8a839c}
 #premi .vel{background:var(--ink);color:#fff;align-content:center;font-size:22px;line-height:1.100}#premi .vel b{font-size:56px;line-height:1}
 .coriandolo{position:absolute;left:50%;top:45%;width:14px;height:22px;border-radius:4px;pointer-events:none}#apreAvanti{position:relative;z-index:1}
 #misure{justify-self:stretch;text-align:start;background:#fff;color:var(--ink);border-radius:20px;margin-top:10px;padding:14px}
@@ -170,9 +180,9 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div id="palco"><div class="quattro" id="poster"></div><button id="via">Gioca</button></div>
 </main>
 
-<main id="scelta" hidden><div class="pagina">
+<main id="scelta" hidden>
   <div class="testa"><button class="icona freccia indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><div class="chi"><b class="mioNome"></b><span id="livelloScelta"></span></div><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span class="mieiPunti">0</span> punti</b></div>
-  <h1>Scegli il ritmo</h1><div id="lista"></div></div></main>
+  <h1 class="solovoce">Scegli il ritmo</h1><div id="lista"></div></main>
 
 <main id="pronti" hidden><div class="pagina">
   <div class="testa"><button class="icona freccia indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button></div>
@@ -217,5 +227,5 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle di questo livello</button> <small class="versione"></small></div></main>
 
-<script src="motore.js?v=0.08"></script><script src="orecchio.js?v=0.08"></script><script src="gioco.js?v=0.08"></script>
+<script src="motore.js?v=0.09"></script><script src="orecchio.js?v=0.09"></script><script src="gioco.js?v=0.09"></script>
 </body></html>

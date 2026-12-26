@@ -47,6 +47,7 @@ const stella = piena => `<svg viewBox="0 0 24 24" class="${piena ? 'piena' : ''}
 const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 
 // ---------- schermate ----------
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
 function mostra(nome) {
   schermo = nome; if (nome === 'home') chiSono();
@@ -62,19 +63,64 @@ function disponi() {
   $('tasti').innerHTML = html;
   $('poster').innerHTML = html;
 }
-function elenco() {
-  chiSono();
+// ---------- la galassia ----------
+// I ritmi sono pianeti, dal basso verso l'alto. Misure su una mappa larga 390: si allarga con lo schermo.
+const LARGA = 390, RAGGIO = 58, PASSO = 94, GRUPPI = [2, 3, 4];
+const ALTA = 150 + PASSO * SEQUENZE.length + 74 * 2 + 120;
+const POSTI = SEQUENZE.map((q, i) => ({ x: (i % 2 ? 282 : 108) + [0, 8, -10, -6, 6, 10][i % 6], y: ALTA - 215 - i * PASSO - 74 * GRUPPI.indexOf(q.sillabe.length) }));
+const CIELI = [['#3b1c52', '#1b0f33', 'var(--ta)'], ['#17356e', '#0c1536', 'var(--ci)'], ['#432a86', '#150f38', 'var(--za)']]; // ogni livello la sua galassia
+const RAZZO = '<svg viewBox="-30 -46 60 104" aria-hidden="true"><path class="fuoco" d="M-13 26L0 56 13 26z" fill="#ff8a1f"/><path d="M-16 12L-28 34-14 28zM16 12l12 22-14-6z" fill="#ec3b3b"/><path d="M0-44C20-24 18 10 14 28h-28C-18 10-20-24 0-44z" fill="#fff"/><path d="M0-44C9-35 13-25 15-16h-30C-13-25-9-35 0-44z" fill="#ec3b3b"/><circle r="9" fill="#29a9ea" stroke="#1d1a26" stroke-width="3"/></svg>';
+const giro = (r, g) => `${(r * Math.cos(g)).toFixed(1)} ${(r * Math.sin(g)).toFixed(1)}`;
+// Uno spicchio per sillaba. Si legge da sinistra a destra, dall'alto in basso.
+function pianeta(q, prese, classe = '') {
+  const n = q.sillabe.length, P = Math.PI, r = RAGGIO, spicchi = { 2: [[P / 2, P * 1.5], [-P / 2, P / 2]], 3: [[P * 5 / 6, P * 1.5], [-P / 2, P / 6], [P / 6, P * 5 / 6]], 4: [[P, P * 1.5], [-P / 2, 0], [P / 2, P], [0, P / 2]] }[n];
+  const lune = prese === null ? '' : `<circle class="orbita" r="${r + 9}"/>` + [0, 1, 2].map(i => { const [x, y] = giro(r + 9, P * (.68 - .18 * i)).split(' '); return `<path class="luna${i < prese ? ' presa' : ''}" transform="translate(${x} ${y}) scale(${i < prese ? 1 : .8}) translate(-12 -12)" d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/>`; }).join('');
+  return `<svg viewBox="-80 -80 160 160" aria-hidden="true">${q.sillabe.map((s, i) => {
+    const [a, b] = spicchi[i], m = (a + b) / 2, k = n === 2 ? .5 : .57;
+    return `<g class="spicchio ${s} ${classe}" data-s="${s}"><path d="M0 0L${giro(r, a)}A${r} ${r} 0 0 1 ${giro(r, b)}z"/><text x="${(r * k * Math.cos(m)).toFixed(1)}" y="${(r * k * Math.sin(m) + 7).toFixed(1)}" font-size="${n === 2 ? 23 : 19}">${s}</text></g>`;
+  }).join('')}<path class="ombra" d="M${giro(r, -1.35)}A${r} ${r} 0 0 1 ${giro(r, 1.35)}A${r * 1.35} ${r * 1.35} 0 0 0 ${giro(r, -1.35)}z"/>${lune}</svg>`;
+}
+const cielo = (() => { // stelle sempre uguali, sparse senza un disegno
+  let k = 7; const c = () => (k = k * 16807 % 2147483647) / 2147483647;
+  return Array.from({ length: 150 }, () => `<circle cx="${(c() * LARGA).toFixed()}" cy="${(c() * ALTA).toFixed()}" r="${(.7 + c() * 1.4).toFixed(1)}" opacity="${(.3 + c() * .6).toFixed(1)}"/>`).join('');
+})();
+const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0));
+// verso: il pianeta dove va il razzo. apri: all'arrivo si entra nel ritmo.
+let volo = 0;
+function elenco(verso, apri) {
+  const mio = ++volo;
   // Il prossimo ritmo da conquistare: il primo aperto senza stelle, poi il primo a cui ne manca una.
-  const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0)), cerca = x => SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < x), prossimo = cerca(1) >= 0 ? cerca(1) : cerca(3);
-  $('lista').innerHTML = [2, 3, 4].map(n => {
-    const gruppo = SEQUENZE.map((q, i) => ({ q, i })).filter(x => x.q.sillabe.length === n), prese = gruppo.reduce((a, x) => a + migliore(x.i), 0);
-    return `<section><h2>${n} sillabe<span class="stelle">${prese}/${gruppo.length * 3}${stella(true)}</span></h2><div class="carte">${gruppo.map(({ q, i }) =>
-      `<button class="seq${i === prossimo ? ' prossimo' : ''}" data-i="${i}" ${aperta(i) ? '' : 'disabled'} aria-label="${q.nome}${aperta(i) ? `, ${migliore(i)} stelle su 3` : ', da aprire'}"><span class="bande n${n}">${q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('')}</span>${aperta(i) ? `<span class="stelle">${stelle(migliore(i))}</span>` : ''}</button>`).join('')}</div></section>`;
-  }).join('');
-  mostra('scelta'); scrollTo(0, 0);
-  if (prossimo >= 0) $('lista').querySelector('.prossimo').scrollIntoView({ block: 'nearest' });
+  const cerca = x => SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < x), prossimo = cerca(1) >= 0 ? cerca(1) : cerca(3), presi = SEQUENZE.filter((q, i) => migliore(i)).length;
+  const meta = verso ?? (prossimo >= 0 ? prossimo : SEQUENZE.length - 1), da = Math.min(dati.razzo ?? (presi ? meta : -1), SEQUENZE.length - 1); // -1: la partenza dalla Terra
+  chiSono(); 
+  const [alto, basso, terra] = CIELI[LIVELLO - 1], st = document.documentElement.style; st.setProperty('--alto', alto); st.setProperty('--basso', basso); st.setProperty('--terra', terra);
+  const via = lista => lista.map(p => `L${p.x} ${p.y}`).join(''), partenza = `M195 ${ALTA - 90}`, ultimo = SEQUENZE.reduce((a, q, i) => aperta(i) ? i : a, 0);
+  const mancano = SEQUENZE.length - presi;
+  $('lista').innerHTML = `<svg class="fondo" viewBox="0 0 ${LARGA} ${ALTA}" aria-hidden="true"><g fill="#fff">${cielo}</g><circle cx="195" cy="${ALTA + 270}" r="395" fill="var(--terra)" opacity=".22"/><circle cx="195" cy="${ALTA + 270}" r="360" fill="var(--terra)"/><path class="via" d="${partenza}${via(POSTI)}"/><path class="via fatta" d="${partenza}${via(POSTI.slice(0, ultimo + 1))}"/></svg>`
+    + SEQUENZE.map((q, i) => `<button class="seq${i === prossimo ? ' prossimo' : ''}" data-i="${i}" ${aperta(i) ? '' : 'disabled'} style="left:${POSTI[i].x / LARGA * 100}%;top:${POSTI[i].y / ALTA * 100}%" aria-label="${q.nome}${aperta(i) ? `, ${migliore(i)} stelle su 3` : ', da aprire'}">${pianeta(q, aperta(i) ? migliore(i) : null)}</button>`).join('')
+    + GRUPPI.map((n, k) => { const g = SEQUENZE.map((q, i) => i).filter(i => SEQUENZE[i].sillabe.length === n), y = k ? POSTI[g[0]].y + 112 : ALTA - 62; return `<h2 style="top:${y / ALTA * 100}%"${k ? '' : ' class="base"'}>${n} sillabe<span class="stelle">${g.reduce((a, i) => a + migliore(i), 0)}/${g.length * 3}${stella(true)}</span></h2>`; }).join('')
+    + `<h2 class="traguardo${mancano ? '' : ' preso'}">${mancano > 1 ? `Mancano ${mancano} pianeti` : mancano ? 'Manca 1 pianeta' : 'Galassia conquistata!'}</h2>` + `<div id="razzo">${RAZZO}</div>`;
+  mostra('scelta');
+  const scala = $('lista').clientWidth / LARGA, punto = i => POSTI[i] || { x: 195, y: ALTA - 60 }, sopra = i => ({ x: punto(i).x * scala, y: (punto(i).y - RAGGIO - 27) * scala });
+  const guarda = (i, behavior) => scrollTo({ top: $('lista').offsetTop + punto(i).y * scala - innerHeight * .5, behavior });
+  const posa = i => { const p = sopra(i); $('razzo').style.transform = `translate(${p.x}px,${p.y}px)`; };
+  const arrivo = () => { if (apri && mio === volo && schermo === 'scelta') prepara(meta); };
+  dati.razzo = meta; salva(); posa(meta);
+  if (da === meta || calmo.matches || !$('razzo').animate) { guarda(meta, 'instant'); return arrivo(); }
+  // Il volo: una curva dal vecchio pianeta al nuovo, con la punta nella direzione del viaggio.
+  guarda(da, 'instant'); const A = sopra(da), B = sopra(meta), C = { x: (A.x + B.x) / 2 + (B.x > A.x ? -70 : 70) * scala, y: Math.min(A.y, B.y) - 70 * scala };
+  const passi = Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24, u = 1 - t, dx = 2 * u * (C.x - A.x) + 2 * t * (B.x - C.x), dy = 2 * u * (C.y - A.y) + 2 * t * (B.y - C.y), g = Math.atan2(dx, -dy) * 180 / Math.PI * Math.sin(Math.PI * Math.min(1, t * 1.02));
+    return { transform: `translate(${u * u * A.x + 2 * u * t * C.x + t * t * B.x}px,${u * u * A.y + 2 * u * t * C.y + t * t * B.y}px) rotate(${g}deg)` };
+  });
+  $('razzo').classList.add('vola'); setTimeout(() => mio === volo && schermo === 'scelta' && guarda(meta, 'smooth'), 350);
+  $('razzo').animate(passi, { duration: 1300, delay: 300, fill: 'backwards', easing: 'cubic-bezier(.45,0,.25,1)' }).onfinish = () => {
+    if (mio !== volo || schermo !== 'scelta') return;
+    $('razzo').classList.remove('vola'); nota('campanella', .75, .6); salto($('lista').querySelector(`[data-i="${meta}"] svg`), .85); if (apri) setTimeout(arrivo, 550);
+  };
 }
 function prepara(i) {
+  if (schermo !== 'pronti') scrollTo(0, 0);
   scelta = i; if (!apertaV(i, bpm)) bpm = 70;
   const q = SEQUENZE[i];
   $('titoloSeq').innerHTML = q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('');
@@ -346,7 +392,6 @@ function fine() {
 // ---------- la premiazione ----------
 // Prima i colpi uno per uno, con i punti che salgono, poi le stelle conquistate, poi il totale, poi la festa se si apre qualcosa.
 // Chi tocca un tasto non deve aspettare: ogni passo controlla di essere ancora su questa schermata.
-const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 const nota = (nome, passo, volume = .5) => { try { if (Motore.ctx?.state === 'running' && !Motore.daRifare) Motore.suona(nome, 0, volume, passo); } catch (e) {} };
 const salto = (el, da = .2) => el.animate?.([{ transform: `scale(${da})`, opacity: 0 }, { transform: 'scale(1.250)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, easing: 'ease-out' });
 async function premia(g, r, avevo, ora, novita) {
@@ -380,14 +425,15 @@ async function premia(g, r, avevo, ora, novita) {
 // La carta grigia si colora davanti al bambino, una sillaba alla volta, con il suo suono.
 async function festeggia(g, novita) {
   const q = SEQUENZE[scelta + 1], v = g.bpm + 10, attesa = ms => new Promise(f => setTimeout(f, ms));
-  $('apreTitolo').textContent = novita.length > 1 ? 'Due conquiste!' : novita[0] === 'ritmo' ? 'Nuovo ritmo!' : 'Nuova velocità!';
-  $('premi').innerHTML = novita.map(x => x === 'ritmo' ? `<div class="premio"><span class="bande n${q.sillabe.length}">${q.sillabe.map(s => `<em class="${s} grigia">${s}</em>`).join('')}</span></div>`
+  $('apreTitolo').textContent = novita.length > 1 ? 'Due conquiste!' : novita[0] === 'ritmo' ? 'Nuovo pianeta!' : 'Nuova velocità!';
+  $('premi').innerHTML = novita.map(x => x === 'ritmo' ? `<div class="premio tondo">${pianeta(q, null, 'grigia')}</div>`
     : `<div class="premio"><span class="bande n1"><em class="vel grigia"><b>${v}</b>${NOMI[v]}</em></span></div>`).join('');
+  $('apre').classList.toggle('cielo', novita.includes('ritmo')); // il giallo di TA sparirebbe sul giallo
   mostra('apre');
-  const bande = [...$('premi').querySelectorAll('em')];
+  const bande = [...$('premi').querySelectorAll('em,.spicchio')];
   if (calmo.matches) { for (const x of bande) x.classList.remove('grigia'); return; }
   await attesa(600);
-  for (const x of bande) { if (schermo !== 'apre') return; x.classList.remove('grigia'); salto(x, .9); if (x.classList.contains('vel')) nota('pieno', 2, .9); else nota(x.textContent, 1, 1); await attesa(430); }
+  for (const x of bande) { if (schermo !== 'apre') return; x.classList.remove('grigia'); salto(x, .9); if (x.classList.contains('vel')) nota('pieno', 2, .9); else nota(x.dataset.s, 1, 1); await attesa(430); }
   if (schermo !== 'apre') return;
   for (const p of $('premi').children) salto(p, .85);
   for (const [i, k] of [1, 1.26, 1.5, 2].entries()) setTimeout(() => schermo === 'apre' && nota('pieno', k, .6), i * 110);
@@ -433,21 +479,21 @@ $('poster').onclick = async e => {
   try { if (Motore.ctx?.state !== 'running' || Motore.daRifare) await Motore.avvia(Orecchio.flusso ? 'play-and-record' : 'playback'); Motore.suona(el.dataset.s); } catch (x) { return; }
   el.classList.add('acceso', 'giu'); setTimeout(() => el.classList.remove('acceso', 'giu'), 160);
 };
-$('via').onclick = elenco; $('gioca').onclick = gioca; $('riprova').onclick = gioca;
+$('via').onclick = () => elenco(); $('gioca').onclick = gioca; $('riprova').onclick = gioca;
 $('lista').onclick = e => { const b = e.target.closest('.seq'); if (b) prepara(+b.dataset.i); };
 $('velocita').onclick = e => { const b = e.target.closest('button'); if (b) { bpm = +b.dataset.v; prepara(scelta); } };
 $('apreAvanti').onclick = () => mostra('esito');
 $('piuVeloce').onclick = () => { bpm += 10; gioca(); };
-$('successiva').onclick = () => prepara(scelta + 1);
+$('successiva').onclick = () => { dati.razzo = scelta; elenco(scelta + 1, true); };
 $('esci').onclick = () => { chiudi(); prepara(scelta); };
-for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco, chi: () => mostra('home') })[schermo]();
+for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: () => elenco(), opzioni: () => mostra('inizio'), esito: () => elenco(), chi: () => mostra('home') })[schermo]();
 $('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('volumeVoce').value = dati.volumeVoce; $('regTesto').textContent = ''; mostra('opzioni'); };
 for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
 $('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
 $('base').onchange = e => { dati.base = e.target.value; salva(); };
 $('ritardo').oninput = e => { dati.ritardo = +e.target.value; salva(); ritardoUI(); };
 $('regola').onclick = regola; $('regTocca').addEventListener('pointerdown', e => toccaReg(e.timeStamp));
-$('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
+$('azzera').onclick = e => { if (e.target.dataset.sicuro) { dati.risultati = {}; delete dati.razzo; salva(); e.target.textContent = 'Cancellato'; delete e.target.dataset.sicuro; } else { e.target.dataset.sicuro = 1; e.target.textContent = 'Tocca ancora per confermare'; } };
 $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv()); $('copia').textContent = 'Copiato'; } catch (e) { $('testoCsv').hidden = false; $('testoCsv').value = csv(); } };
 // Un livello si apre senza ricaricare la pagina: cosi' il microfono si chiede una volta per visita.
 function livello(n) {

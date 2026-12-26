@@ -69,10 +69,10 @@ function prepara(i) {
 
 // ---------- partita ----------
 let pressioni = [];
-let avvio = false;
+let avvio = 0, corsa = 0; // avvio: numero della partenza in corso, 0 se nessuna. Chi esce la annulla e puo' ripartire subito.
 async function gioca() {
-  if (avvio) return; avvio = true;
-  try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce()) return; } catch (e) { if (e.message === 'uscita') return; prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { avvio = false; }
+  if (avvio) return; const io = avvio = ++corsa;
+  try { await Motore.avvia(VOCE ? 'play-and-record' : 'playback'); if (VOCE && !await preparaVoce(() => avvio === io && schermo === 'silenzio')) return; if (avvio !== io) return; } catch (e) { if (e.message === 'uscita' || avvio !== io) return; prepara(scelta); if (VOCE) { $('aiutoV').textContent = erroreVoce(e); return; } $('aiutoV').textContent = 'L\'audio non parte. Tocca di nuovo Gioca.'; return; } finally { if (avvio === io) avvio = 0; }
   chiudi();
   gara = Motore.programma(SEQUENZE[scelta], bpm, VOCE ? { base: 'voce', volume: dati.volumeVoce, ascolto: 2 } : { base: dati.base, ascolto: 2, melodia: 1.6 });
   if (VOCE) { Orecchio.campioni = []; Orecchio.ascolta(sentiVoce, INSIEME ? .055 : 0); }
@@ -85,14 +85,14 @@ async function gioca() {
   mostra('gioco'); cancelAnimationFrame(raf); raf = requestAnimationFrame(fotogramma);
 }
 // ---------- livello 1: la voce ----------
-async function preparaVoce() {
+async function preparaVoce(continua) {
   if (Orecchio.tara && Orecchio.tara.volume === dati.volumeVoce && Orecchio.nodo?.context === Motore.ctx && !Orecchio.chiuso() && !Orecchio.flusso.getAudioTracks()[0].muted) return true;
   mostra('silenzio'); $('silenzioTitolo').textContent = 'Microfono'; $('silenzioTesto').textContent = 'Se il telefono lo chiede, tocca Consenti.'; $('silenzioBarra').className = '';
-  await Orecchio.accendi(); if (schermo !== 'silenzio') return false;
+  await Orecchio.accendi(); if (!continua()) return false;
   $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioTesto').textContent = 'Resta in silenzio finché la riga si riempie. Ascolto la tua stanza.'; $('silenzioBarra').className = 'va';
-  const t = await Orecchio.taratura(dati.volumeVoce, dati.giro, () => schermo === 'silenzio', () => {
+  const t = await Orecchio.taratura(dati.volumeVoce, dati.giro, continua, () => {
     $('silenzioTitolo').textContent = 'Ops!'; $('silenzioTesto').textContent = 'Ho sentito una voce o un rumore. Ricomincio: silenzio per 8 secondi.'; $('silenzioBarra').className = '';
-    setTimeout(() => { if (schermo === 'silenzio') { $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioBarra').className = 'va'; } }, 1600);
+    setTimeout(() => { if (continua()) { $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioBarra').className = 'va'; } }, 1600);
   });
   if (t.misurato) { dati.giro = t.misurato; salva(); }
   return true;
@@ -200,12 +200,23 @@ function pallina(g, t) {
   // Mezzo battito prima di arrivare, la sillaba torna pulita e pronta per il nuovo giro.
   if (t >= g.inizio - g.b / 2) { const j = Math.round(u + (conto ? -m : 0)) + (f < .5 ? 1 : 0); if (j !== g.pulita && j < N && j >= 0) { g.pulita = j; if (j % m === 0) g.el.forEach((e, i) => { const x = g.note[j + i]?.esito; if (x) e.dataset.esito = x; else delete e.dataset.esito; }); } }
 }
+// Il tocco si sente subito: pieno e accordato se e' perfetto, stonato in tutti gli altri casi.
+// Prima che tocchi al bambino (ascolto e conteggio) non c'e' giudizio.
+function rispondi(s, t) {
+  let n = gara.note[0];
+  for (const x of gara.note) if (Math.abs(x.t - t) < Math.abs(n.t - t)) n = x;
+  const gioca = t > gara.inizio - gara.b / 2, fatta = INSIEME ? n.dita : n.esito;
+  const giusto = !fatta && s === n.s && Math.abs(n.t - t) <= TOLLERANZA.perfetto;
+  if (INSIEME) return Motore.suona(giusto || !gioca ? 'pienoAcuto' : 'stonatoAcuto', 0, .55, n.tono, Motore.ctx.destination);
+  Motore.suona(s, 0, gioca ? .6 : 1);
+  if (gioca) Motore.suona(giusto ? 'pieno' : 'stonato', 0, .9, n.tono);
+}
 function premi(s, perf) {
   if (!DITA || !Motore.ctx || schermo !== 'gioco' || !gara) return;
-  if (INSIEME) Motore.suona('acuto' + s, 0, .5, 1, Motore.ctx.destination); else Motore.suona(s, 0, 1);
   const el = $('tasti').querySelector('.' + s);
   el.classList.add('giu'); setTimeout(() => el.classList.remove('giu'), 110);
   const t = Motore.sentito(perf) - dati.ritardo / 1000;
+  rispondi(s, t);
   if (INSIEME) {
     if (parte('dita', t, s)?.dita?.esito === 'sbagliato') { el.classList.add('errore'); setTimeout(() => el.classList.remove('errore'), 260); }
     return;
@@ -327,8 +338,8 @@ addEventListener('keydown', e => {
   const s = Object.keys(SILLABE).find(s => SILLABE[s].riga === k[1] && (dati.mancino ? 1 - SILLABE[s].lato : SILLABE[s].lato) === k[0]);
   premi(s, e.timeStamp);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { chiudi(); prepara(scelta); } });
-$('lascia').onclick = () => prepara(scelta);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { avvio = 0; chiudi(); prepara(scelta); } });
+$('lascia').onclick = () => { avvio = 0; prepara(scelta); };
 // I quattro colori della prima schermata suonano: servono anche a controllare il volume.
 $('poster').onclick = async e => {
   const el = e.target.closest('.tasto'); if (!el) return;
@@ -369,7 +380,7 @@ $('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); };
 $('vaiInsieme').onclick = () => { history.pushState(3, ''); livello(3); };
 $('altroLivello').onclick = () => { const n = LIVELLO + 1; history.replaceState(n, ''); livello(n); };
 $('casa').onclick = () => history.state ? history.back() : mostra('home');
-addEventListener('popstate', e => { chiudi(); e.state ? livello(e.state) : mostra('home'); });
+addEventListener('popstate', e => { avvio = 0; chiudi(); e.state ? livello(e.state) : mostra('home'); });
 if (history.state) history.replaceState(null, '');
 const richiesto = +new URLSearchParams(location.search).get('livello');
 if ([1, 2, 3].includes(richiesto)) livello(richiesto); else { livello(2); mostra('home'); }

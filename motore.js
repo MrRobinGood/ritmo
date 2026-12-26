@@ -12,7 +12,7 @@ const SEQUENZE = [
   'PUM TA CI', 'CI TA PUM', 'TA CI ZA', 'ZA CI TA',
   'PUM TA ZA CI', 'TA PUM CI ZA', 'CI ZA PUM TA', 'ZA CI TA PUM',
 ].map((nome, i) => ({ id: 's' + (i + 1), nome, sillabe: nome.split(' ') }));
-const VERSIONE = '0.05'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
+const VERSIONE = '0.06'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
 const VELOCITA = [70, 80, 90, 100, 110, 120];
 const RIPETIZIONI = 8;
 // Per usare suoni registrati: mettere i WAV accanto alla pagina e scrivere qui il nome del file.
@@ -44,7 +44,7 @@ const Motore = {
   // Con la levetta del silenzioso iPhone spegne Web Audio ma non i file audio:
   // un file muto in riproduzione tiene accesi anche i suoni del gioco.
   senzaSilenzioso() {
-    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.05'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
+    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.06'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
     if (this.muto.paused) this.muto.play().catch(() => {});
   },
 
@@ -91,9 +91,15 @@ const Motore = {
     // Base della prova della voce: solo suoni acuti, che l'altoparlante del telefono rende forti
     // e che il microfono puo' togliere, perche' la voce sta quasi tutta sotto i 1000 Hz.
     this.suoni.colpoAlto = this.buffer(.09, t => (.6 * Math.sin(T * 2800 * t) + .3 * Math.sin(T * 4200 * t)) * Math.min(1, t * 500) * Math.exp(-t * 55));
-    // Livello 3: tasti acuti, uno per sillaba, che il microfono non confonde con la voce.
-    for (const [s, f] of [['PUM', 2093], ['TA', 2637], ['ZA', 3136], ['CI', 3520]])
-      this.suoni['acuto' + s] = this.buffer(.14, t => .7 * Math.sin(T * f * t) * Math.min(1, t * 400) * Math.exp(-t * 26));
+    // Risposta dei tasti, sulla stessa nota della base: accordo pieno se il tocco e' perfetto,
+    // nota che stona (semitono e tritono) se non lo e'. passo = nota della base in quel momento.
+    const accordo = (f, parti, giu) => this.buffer(.6, t => parti.reduce((a, [k, v]) => a + v * Math.sin(T * f * k * t), 0) * Math.min(1, t * 400) * Math.exp(-t * giu));
+    this.suoni.pieno = accordo(440, [[.5, .22], [1, .3], [1.003, .2], [1.5, .15], [2, .13]], 5);
+    this.suoni.stonato = accordo(440, [[1, .25], [1.0595, .3], [1.4142, .25], [2.119, .1], [2.8284, .1]], 5);
+    // Livello 3: le stesse due risposte tutte sopra i 2000 Hz, con parti lontane fra loro,
+    // perche' note acute vicine darebbero battimenti bassi che il microfono scambia per voce.
+    this.suoni.pienoAcuto = accordo(2093, [[1, .5], [2, .25], [3, .12]], 9);
+    this.suoni.stonatoAcuto = accordo(2093, [[1, .25], [2.119, .35], [2.8284, .27]], 9);
     this.suoni.campanella = this.buffer(.4, t => (.6 * Math.sin(T * 2093 * t) + .2 * Math.sin(T * 4186 * t)) * Math.min(1, t * 300) * Math.exp(-t * 9));
     for (const s in CAMPIONI) if (CAMPIONI[s])
       fetch(CAMPIONI[s]).then(r => r.arrayBuffer()).then(x => this.ctx.decodeAudioData(x)).then(x => { this.suoni[s] = x; }).catch(() => {});
@@ -121,7 +127,8 @@ const Motore = {
     const radici = [1, 1, .794, .891], arp = [1, 1.5, 2, 1.5, 1.189, 1.5, 2, 2.378];
     for (let i = 0; i < totale; i++) {
       const t = inizio + i * b;
-      note.push({ i, t, s: seq.sillabe[i % n], esito: null, scarto: null });
+      const tono = radici[Math.floor(i / battuta) % 4] * (base === 'voce' ? 1.26 : 1) * arp[(2 * i) % 8]; // la nota della base su questo battito
+      note.push({ i, t, s: seq.sillabe[i % n], tono, esito: null, scarto: null });
       if (base === 'luci') continue;
       if (base === 'voce') {
         const r = radici[Math.floor(i / battuta) % 4] * 1.26; // nessuna nota sotto i 2000 Hz

@@ -17,7 +17,7 @@ const Orecchio = {
     this.sorgente = c.createMediaStreamSource(this.flusso);
     const muto = c.createGain(); muto.gain.value = 0; muto.connect(c.destination);
     try {
-      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.09'); this.modulo = c; }
+      if (this.modulo !== c) { await c.audioWorklet.addModule('mic-worklet.js?v=0.10'); this.modulo = c; }
       this.nodo = new AudioWorkletNode(c, 'orecchio'); this.nodo.port.onmessage = e => this.arrivo(e.data);
     } catch (e) { // telefoni senza AudioWorklet
       this.nodo = c.createScriptProcessor(256, 2, 1);

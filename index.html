@@ -33,16 +33,8 @@ em.PUM,em.CI,em.ZA{color:#fff}
 .porta>span>*{display:block}.porta b{font-size:min(10vw,6.200vh,60px);letter-spacing:-.025em;line-height:1}.porta strong{font-size:min(6.400vw,4vh,34px);font-weight:700;margin:2px 0 4px}
 .porta svg{width:min(29vw,17vh,150px);fill:#fff;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
 #home .versione{padding:10px 24px;margin:0}
-#inizio{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
-#inizio header{padding:14px 16px 12px;width:100%;max-width:760px;margin:auto}
-#inizio p{margin:10px 0 0;max-width:44ch}
-.barra{display:flex;align-items:center;gap:10px}.logo{width:46px;height:46px;flex:none}.marca{flex:1}
-.marca h1{font-size:clamp(19px,5.600vw,30px);letter-spacing:-.02em}.marca span{display:block;font-weight:600;font-size:15px;line-height:1.300}
 .icona{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;color:var(--ink)}.icona:hover{background:#ece9f2}
 .icona svg{width:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#palco{position:relative;min-height:0}
-#via{position:absolute;left:50%;top:50%;translate:-50% -50%;width:clamp(112px,32vw,170px);aspect-ratio:1;border-radius:50%;background:#fff;color:var(--ink);font-weight:800;font-size:clamp(25px,7.500vw,38px);letter-spacing:-.02em}
-#via:active{scale:.95}
 .riga{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .quattro{display:grid;grid-template:1fr 1fr/1fr 1fr;height:100%;min-height:0}
 .tasto{position:relative;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:2px;width:100%;height:100%;border-radius:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -60,11 +52,11 @@ em.PUM,em.CI,em.ZA{color:#fff}
 #io{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 20px 12px;text-align:start}#io>span{line-height:1.200}
 #io .mioNome,#io #mioLivello{display:block}#io .mioNome{font-size:22px}.chi{flex:1;line-height:1.200}.chi>*{display:block}
 .borsa{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:99px;padding:8px 16px 8px 12px;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.borsa svg{width:22px;fill:#ffc51f}
-#guadagno{font-size:22px;color:#14803c}
+
 #chi h1{margin:20px 0 16px}#campoNome{display:block;width:100%;font:800 32px Outfit,system-ui,sans-serif;padding:14px 18px;border:3px solid var(--ink);border-radius:18px;margin-bottom:16px}
 body[data-schermo=scelta]{background:var(--basso)}
 #scelta{min-height:100dvh;background:linear-gradient(var(--alto),var(--basso));color:#fff}
-#scelta .testa{position:sticky;top:0;z-index:3;margin:0;padding:10px 16px;background:var(--basso)}#scelta .freccia{color:var(--ink)}#scelta .borsa{background:#ffffff24}#scelta .borsa,#livelloScelta{font-size:16px;white-space:nowrap}
+#scelta .testa{position:sticky;top:0;z-index:3;margin:0;padding:10px 16px;background:var(--basso)}#scelta .freccia{color:var(--ink)}#scelta .borsa{background:#ffffff24;padding:8px 14px 8px 10px}#scelta .testa{gap:10px}#scelta .chi b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#apriOpzioni{color:#fff;margin-inline:-4px}#apriOpzioni:hover{background:#ffffff24}@media(max-width:379px){#scelta .parola{display:none}}#scelta .borsa,#livelloScelta{font-size:16px;white-space:nowrap}
 #lista{position:relative;width:100%;max-width:520px;margin:auto}#lista .fondo{display:block;width:100%;overflow:visible}
 .via{fill:none;stroke:#fff;stroke-opacity:.3;stroke-width:5;stroke-dasharray:1 13;stroke-linecap:round;stroke-linejoin:round}.fatta{stroke:#ffc51f;stroke-opacity:1;stroke-dasharray:none}
 .seq{position:absolute;width:41.030%;aspect-ratio:1;padding:0;margin:0;translate:-50% -50%;border-radius:50%;pointer-events:none}.seq svg{display:block;width:100%;overflow:visible}.seq:disabled{opacity:1}
@@ -88,7 +80,7 @@ body[data-schermo=scelta]{background:var(--basso)}
 #gioca span{position:relative;display:grid;justify-items:center;align-content:center;width:116px;height:116px;border-radius:50%;background:var(--ink);color:#fff;font-weight:800;font-size:25px;line-height:1.100}#gioca svg{width:46px;fill:#fff}
 #gioca:active span{transform:scale(.94)}
 @media(prefers-reduced-motion:no-preference){#gioca i{animation:battito var(--b,.857s) cubic-bezier(.2,.7,.3,1) infinite}@keyframes battito{0%{transform:scale(1.100)}70%,to{transform:scale(1)}}}
-#velocita b{font-size:32px;line-height:1.100}#velocita [aria-pressed=true]{background:var(--ink);color:#fff}
+#velocita b{font-size:32px;line-height:1.100}#velocita b{white-space:nowrap}#velocita small{font-size:min(3.800vw,15px);letter-spacing:0}@media(max-width:359px){#velocita b{font-size:27px}}#velocita [aria-pressed=true]{background:var(--ink);color:#fff}
 
 #silenzio .pagina{min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px}#silenzio .testa{position:absolute;top:18px;left:18px}
 #silenzio h1{font-size:clamp(60px,20vw,110px)}#silenzio p{margin:0;font-size:20px;max-width:24ch}
@@ -114,23 +106,15 @@ body[data-schermo=scelta]{background:var(--basso)}
 #esito .pagina{display:grid;justify-items:center;text-align:center;gap:11px;max-width:480px;padding-block:12px 20px}
 #esito .testa{justify-self:stretch;margin:0}#esito .freccia{color:var(--ink)}#esito .borsa{background:#3a3548}
 #esito h1{font-size:clamp(30px,9vw,46px)}#esito p{margin:0}
-#esitoStelle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
-#esitoStelle div{display:grid;justify-items:center;line-height:1.250;font-size:15px;color:#a9a3b8}#esitoStelle b{font-size:16px}
-#esitoStelle svg{width:min(23vw,96px);fill:#2c2838;stroke:#6a6478;stroke-width:1.300;stroke-linejoin:round;overflow:visible;margin-bottom:6px}
-#esitoStelle .presa{color:#fff}#esitoStelle .presa svg{fill:#ffc51f;stroke:#ffc51f}
-#esitoStelle .spento svg{fill:#2c2838;stroke:#6a6478}#esitoStelle .spento{color:#a9a3b8}
-#punteggio{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px}#esitoPunti{font-size:clamp(38px,12vw,60px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-#guadagno{font-size:17px;color:#d6d1e2}#guadagno.su{font-size:18px;background:#ffc51f;color:var(--ink);border-radius:99px;padding:5px 13px}.attesa #guadagno{visibility:hidden}
-#colpi{display:grid;grid-template-columns:repeat(var(--n,16),1fr);gap:4px;width:100%}#colpi i{height:20px;border-radius:5px;background:#575168}
-#colpi .perfetto{background:#ffc51f}#colpi .buono{background:#fff}#colpi .spento{background:#2c2838}
-#conti{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}#conti div{border-radius:16px;padding:5px 4px 7px;font-weight:700;font-size:15px;line-height:1.200;background:#575168}
-#conti b{display:block;font-size:32px;line-height:1.050}#conti .perfetto{background:#ffc51f;color:var(--ink)}#conti .buono{background:#fff;color:var(--ink)}
+#esitoStelle{display:flex;justify-content:center;gap:10px;margin:14px 0 4px}#esitoStelle svg{width:min(26vw,112px);fill:#2c2838;stroke:#6a6478;stroke-width:1.300;stroke-linejoin:round;overflow:visible}#esitoStelle svg:nth-child(2){translate:0 -10px}#esitoStelle .piena{fill:#ffc51f;stroke:#ffc51f}
+#meta{font-size:20px;line-height:1.350;max-width:24ch;text-wrap:balance}
+#punteggio{display:grid;justify-items:center;margin:14px 0;font-size:18px;color:#d6d1e2}#punteggio b{color:#fff;font-size:clamp(38px,12vw,54px);line-height:1.100;font-variant-numeric:tabular-nums}#record{background:#ffc51f;color:var(--ink);border-radius:99px;padding:5px 15px;margin-top:8px}
 .solovoce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .bottoni{display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:4px}
 .bottoni svg{fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round;flex:none}.bottoni button:active{transform:scale(.97)}
-.passo{order:-1;flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:14px;min-height:72px;border-radius:24px;background:var(--ci);color:var(--ink);font-weight:800;font-size:28px;line-height:1.100}.passo svg{width:38px}
+.passo{order:-1;flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:14px;min-height:72px;border-radius:24px;background:var(--ci);color:var(--ink);font-weight:800;font-size:clamp(22px,6.500vw,28px);line-height:1.100}.passo svg{width:38px}.bottoni [viewBox^='-']{stroke:none;width:30px;overflow:visible}.passo[id=successiva]{background:#ffc51f}
 .altro{flex:1 1 0;display:grid;justify-items:center;align-content:center;gap:2px;min-height:80px;padding:6px;border-radius:20px;background:#3a3548;color:#fff;font-weight:700;font-size:15px;line-height:1.250}.altro svg{width:30px}
-.mini{display:inline-flex;gap:4px;vertical-align:middle}.mini em{padding:4px 9px;border-radius:9px;font-size:.8em;line-height:1.200}.altro .mini{display:flex;justify-content:center;flex-wrap:wrap;margin-top:3px}.altro .mini em{padding:1px 6px;border-radius:6px;font-size:14px}.passo .mini{margin-inline-start:4px}.passo .mini em{box-shadow:0 0 0 2px var(--ink)}
+
 @media(prefers-reduced-motion:no-preference){.passo svg{animation:spinta 1s ease-in-out infinite}@keyframes spinta{50%{transform:scale(1.180)}}}
 #apre{position:fixed;inset:0;overflow:hidden;background:#ffc51f;display:grid;align-content:center;justify-items:center;gap:34px;padding:20px;text-align:center}#apre h1{font-size:clamp(40px,12vw,64px)}
 #premi{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%}.premio{width:min(100%,290px);border-radius:28px;overflow:hidden;border:7px solid #fff;background:#fff}
@@ -171,17 +155,8 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <input id="campoNome" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
   <button class="grande">Fatto</button><p>Va bene anche un soprannome. Resta solo su questo telefono.</p></form></main>
 
-<main id="inizio" hidden>
-  <header>
-    <div class="barra"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="t"><rect width="48" height="48" rx="13"/></clipPath><g clip-path="url(#t)"><path fill="#ffc51f" d="M0 0h24v24H0z"/><path fill="#29a9ea" d="M24 0h24v24H24z"/><path fill="#9a5be0" d="M0 24h24v24H0z"/><path fill="#ec3b3b" d="M24 24h24v24H24z"/></g><circle cx="24" cy="24" r="9.5" fill="#fff"/></svg><div class="marca"><h1>Il Ritmo nel Corpo</h1><span id="livello">Livello 2: Dita</span></div>
-      <button class="icona" id="casa" aria-label="Torna all'inizio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></svg></button><button class="icona" id="apriOpzioni" aria-label="Impostazioni per i grandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
-    <p id="sottotitolo">Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.</p>
-  </header>
-  <div id="palco"><div class="quattro" id="poster"></div><button id="via">Gioca</button></div>
-</main>
-
 <main id="scelta" hidden>
-  <div class="testa"><button class="icona freccia indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><div class="chi"><b class="mioNome"></b><span id="livelloScelta"></span></div><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span class="mieiPunti">0</span> punti</b></div>
+  <div class="testa"><button class="icona freccia indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><div class="chi"><b class="mioNome"></b><span id="livelloScelta"></span></div><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span class="mieiPunti">0</span><span class="parola">punti</span></b><button class="icona" id="apriOpzioni" aria-label="Impostazioni per i grandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
   <h1 class="solovoce">Scegli il ritmo</h1><div id="lista"></div></main>
 
 <main id="pronti" hidden><div class="pagina">
@@ -200,14 +175,13 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="quattro" id="tasti"></div></main>
 
 <main id="esito" hidden><div class="pagina">
-  <div class="testa"><button class="icona freccia indietro" aria-label="Torna ai ritmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span id="totale">0</span> in tutto</b></div>
-  <h1 id="esitoTitolo"></h1><div id="esitoStelle"></div>
-  <div id="punteggio"><b id="esitoPunti"></b><b id="guadagno"></b></div>
-  <div id="colpi" aria-hidden="true"></div><div id="conti" aria-hidden="true"></div>
-  <p id="esitoConti" class="solovoce"></p><p id="esitoParti" hidden></p><p id="novita"></p>
+  <div class="testa"><button class="icona freccia indietro" aria-label="Torna ai ritmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button></div>
+  <h1 id="esitoTitolo"></h1><div id="esitoStelle" aria-hidden="true"></div><p id="meta"></p>
+  <div id="punteggio"><span>Hai fatto</span><b><span id="esitoPunti"></span> punti</b><strong id="record">Nuovo record!</strong></div>
+  <p id="esitoConti" class="solovoce"></p>
   <p id="aiutoVoce" hidden>Ti ho sentito poco. La prossima volta riascolto la stanza: resta in silenzio finché la riga si riempie, poi parla forte.</p>
-  <div class="bottoni"><button id="riprova"></button><button id="piuVeloce"></button><button id="successiva"></button><button class="altro" id="altroLivello" hidden></button></div>
-  <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
+  <div class="bottoni"><button id="riprova"></button><button id="piuVeloce"></button><button id="successiva"></button></div>
+  <section id="misure" hidden><b>Misure per i grandi</b><p id="esitoParti"></p><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
 
 <main id="apre" hidden><h1 id="apreTitolo" role="status"></h1><div id="premi"></div><button class="grande" id="apreAvanti">Evviva!</button></main>
 
@@ -227,5 +201,5 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle di questo livello</button> <small class="versione"></small></div></main>
 
-<script src="motore.js?v=0.09"></script><script src="orecchio.js?v=0.09"></script><script src="gioco.js?v=0.09"></script>
+<script src="motore.js?v=0.10"></script><script src="orecchio.js?v=0.10"></script><script src="gioco.js?v=0.10"></script>
 </body></html>

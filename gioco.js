@@ -48,7 +48,7 @@ const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 
 // ---------- schermate ----------
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
-let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
+let schermo = 'home', scelta = 0, bpm = 70, gara = null, raf = 0;
 function mostra(nome) {
   schermo = nome; if (nome === 'home') chiSono();
   for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
@@ -61,7 +61,6 @@ function disponi() {
     return `<button class="tasto ${s}" data-s="${s}" style="grid-area:${SILLABE[s].riga + 1}/${col + 1}" aria-label="${s}"><i class="cerchio"></i>${disegno(s, col)}<b>${s}</b></button>`;
   }).join('');
   $('tasti').innerHTML = html;
-  $('poster').innerHTML = html;
 }
 // ---------- la galassia ----------
 // I ritmi sono pianeti, dal basso verso l'alto. Misure su una mappa larga 390: si allarga con lo schermo.
@@ -87,10 +86,12 @@ const cielo = (() => { // stelle sempre uguali, sparse senza un disegno
 const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0));
 // verso: il pianeta dove va il razzo. apri: all'arrivo si entra nel ritmo.
 let volo = 0;
+// Il primo pianeta aperto senza stelle, poi il primo a cui ne manca una, -1 se sono tutti perfetti.
+const daFare = () => { const cerca = x => SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < x); return cerca(1) >= 0 ? cerca(1) : cerca(3); };
+const dopoDi = i => { const p = daFare(); return p >= 0 && p !== i ? p : (i + 1) % SEQUENZE.length; };
 function elenco(verso, apri) {
-  const mio = ++volo;
-  // Il prossimo ritmo da conquistare: il primo aperto senza stelle, poi il primo a cui ne manca una.
-  const cerca = x => SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < x), prossimo = cerca(1) >= 0 ? cerca(1) : cerca(3), presi = SEQUENZE.filter((q, i) => migliore(i)).length;
+  const mio = ++volo, giaQui = schermo === 'scelta';
+  const prossimo = daFare(), presi = SEQUENZE.filter((q, i) => migliore(i)).length;
   const meta = verso ?? (prossimo >= 0 ? prossimo : SEQUENZE.length - 1), da = Math.min(dati.razzo ?? (presi ? meta : -1), SEQUENZE.length - 1); // -1: la partenza dalla Terra
   chiSono(); 
   const [alto, basso, terra] = CIELI[LIVELLO - 1], st = document.documentElement.style; st.setProperty('--alto', alto); st.setProperty('--basso', basso); st.setProperty('--terra', terra);
@@ -106,27 +107,29 @@ function elenco(verso, apri) {
   const posa = i => { const p = sopra(i); $('razzo').style.transform = `translate(${p.x}px,${p.y}px)`; };
   const arrivo = () => { if (apri && mio === volo && schermo === 'scelta') prepara(meta); };
   dati.razzo = meta; salva(); posa(meta);
-  if (da === meta || calmo.matches || !$('razzo').animate) { guarda(meta, 'instant'); return arrivo(); }
-  // Il volo: una curva dal vecchio pianeta al nuovo, con la punta nella direzione del viaggio.
-  guarda(da, 'instant'); const A = sopra(da), B = sopra(meta), C = { x: (A.x + B.x) / 2 + (B.x > A.x ? -70 : 70) * scala, y: Math.min(A.y, B.y) - 70 * scala };
+  if (da === meta || !$('razzo').animate) { if (!giaQui) guarda(meta, 'instant'); return arrivo(); }
+  // Il volo: una curva dal vecchio pianeta al nuovo, con la punta nella direzione del viaggio. Il razzo si ingrandisce a meta' strada.
+  // Con "Riduci movimento" lo schermo non scorre e il razzo va dritto, ma il viaggio si vede lo stesso.
+  if (!giaQui) guarda(calmo.matches ? meta : da, 'instant');
+  const A = sopra(da), B = sopra(meta), quieto = calmo.matches, C = quieto ? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 } : { x: (A.x + B.x) / 2 + (B.x > A.x ? -70 : 70) * scala, y: Math.min(A.y, B.y) - 70 * scala };
   const passi = Array.from({ length: 25 }, (_, i) => {
-    const t = i / 24, u = 1 - t, dx = 2 * u * (C.x - A.x) + 2 * t * (B.x - C.x), dy = 2 * u * (C.y - A.y) + 2 * t * (B.y - C.y), g = Math.atan2(dx, -dy) * 180 / Math.PI * Math.sin(Math.PI * Math.min(1, t * 1.02));
-    return { transform: `translate(${u * u * A.x + 2 * u * t * C.x + t * t * B.x}px,${u * u * A.y + 2 * u * t * C.y + t * t * B.y}px) rotate(${g}deg)` };
+    const t = i / 24, u = 1 - t, dx = 2 * u * (C.x - A.x) + 2 * t * (B.x - C.x), dy = 2 * u * (C.y - A.y) + 2 * t * (B.y - C.y), arco = Math.sin(Math.PI * t), g = quieto ? 0 : Math.atan2(dx, -dy) * 180 / Math.PI * arco;
+    return { transform: `translate(${u * u * A.x + 2 * u * t * C.x + t * t * B.x}px,${u * u * A.y + 2 * u * t * C.y + t * t * B.y}px) rotate(${g}deg) scale(${quieto ? 1 : 1 + .9 * arco})` };
   });
-  $('razzo').classList.add('vola'); setTimeout(() => mio === volo && schermo === 'scelta' && guarda(meta, 'smooth'), 350);
-  $('razzo').animate(passi, { duration: 1300, delay: 300, fill: 'backwards', easing: 'cubic-bezier(.45,0,.25,1)' }).onfinish = () => {
+  $('razzo').classList.add('vola'); setTimeout(() => mio === volo && schermo === 'scelta' && guarda(meta, quieto ? 'instant' : 'smooth'), 350);
+  $('razzo').animate(passi, { duration: Math.min(2600, 1500 + 110 * Math.abs(meta - da)), delay: 350, fill: 'backwards', easing: 'cubic-bezier(.45,0,.25,1)' }).onfinish = () => {
     if (mio !== volo || schermo !== 'scelta') return;
     $('razzo').classList.remove('vola'); nota('campanella', .75, .6); salto($('lista').querySelector(`[data-i="${meta}"] svg`), .85); if (apri) setTimeout(arrivo, 550);
   };
 }
 function prepara(i) {
   if (schermo !== 'pronti') scrollTo(0, 0);
-  scelta = i; if (!apertaV(i, bpm)) bpm = 70;
+  scelta = dati.razzo = i; salva(); if (!apertaV(i, bpm)) bpm = 70; // il razzo sta dove si gioca
   const q = SEQUENZE[i];
   $('titoloSeq').innerHTML = q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('');
   $('velocita').innerHTML = VELOCITA.map(v => {
     const ok = apertaV(i, v), r = ris(i, v);
-    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${NOMI[v]}</span>${ok ? `<span class="stelle">${stelle(r?.stelle || 0)}</span>` : ''}</button>`;
+    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}<small> bpm</small></b><span>${NOMI[v]}</span>${ok ? `<span class="stelle">${stelle(r?.stelle || 0)}</span>` : ''}</button>`;
   }).join('');
   $('gioca').style.setProperty('--b', 60 / bpm + 's'); // l'anello pulsa alla velocita' scelta
   const prossima = VELOCITA.find(v => !apertaV(i, v));
@@ -155,7 +158,7 @@ async function gioca() {
 // ---------- livello 1: la voce ----------
 async function preparaVoce(continua) {
   if (Orecchio.tara && Orecchio.tara.volume === dati.volumeVoce && Orecchio.nodo?.context === Motore.ctx && !Orecchio.chiuso() && !Orecchio.flusso.getAudioTracks()[0].muted) return true;
-  mostra('silenzio'); $('silenzioTitolo').textContent = 'Microfono'; $('silenzioTesto').textContent = 'Se il telefono lo chiede, tocca Consenti.'; $('silenzioBarra').className = '';
+  mostra('silenzio'); $('silenzioTitolo').textContent = 'Microfono'; $('silenzioTesto').textContent = 'Se il telefono lo chiede, tocca Consenti. La voce non viene registrata.'; $('silenzioBarra').className = '';
   await Orecchio.accendi(); if (!continua()) return false;
   $('silenzioTitolo').textContent = 'Shhh!'; $('silenzioTesto').textContent = 'Resta in silenzio finché la riga si riempie. Ascolto la tua stanza.'; $('silenzioBarra').className = 'va';
   const t = await Orecchio.taratura(dati.volumeVoce, dati.giro, continua, () => {
@@ -342,7 +345,7 @@ function valuta(g) {
 }
 let ultima = null;
 function fine() {
-  const avevo = totale(), g = gara, r = valuta(g), k = g.seq.id + '-' + g.bpm, prima = dati.risultati[k];
+  const g = gara, r = valuta(g), k = g.seq.id + '-' + g.bpm, prima = dati.risultati[k];
   const primaAperta = scelta + 1 < SEQUENZE.length && aperta(scelta + 1), primaV = apertaV(scelta, g.bpm + 10);
   dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
   salva(); ultima = { g, r }; chiudi();
@@ -356,25 +359,21 @@ function fine() {
     if (sordo) Orecchio.tara = null; // la prossima partita riascolta la stanza
   }
   Orecchio.campioni = null;
-  const N = g.note.length, giuste = chi => g.note.filter(n => buona(n[chi])).length;
-  $('esitoStelle').innerHTML = [['A tempo', ''], ['Senza errori', `${N - r.errori} di ${N}`], ['Tutti perfetti', `${r.perfetti} di ${N}`]].map(([t, x], i) => `<div class="${i < r.stelle ? 'presa' : ''}">${stella(i < r.stelle)}<b>${t}</b><span>${x}</span></div>`).join('');
-  $('esitoPunti').textContent = r.punti + ' punti';
-  $('colpi').innerHTML = g.note.map(n => `<i class="${n.esito}"></i>`).join(''); $('colpi').style.setProperty('--n', Math.min(N, 16));
-  $('conti').innerHTML = [['perfetto', r.perfetti, r.perfetti === 1 ? 'Perfetto' : 'Perfetti'], ['buono', r.buoni, r.buoni === 1 ? 'Buono' : 'Buoni'], ['rifare', r.errori, 'Da rifare']].map(([c, n, t]) => `<div class="${c}"><b>${n}</b>${t}</div>`).join('');
+  const N = g.note.length, giuste = chi => g.note.filter(n => buona(n[chi])).length, manca = (n, uno, piu) => n === 1 ? `Ti manca 1 ${uno}` : `Ti mancano ${n} ${piu}`;
+  // Una cosa sola da capire: quante stelle hai preso e cosa ti manca per la prossima.
+  $('esitoStelle').innerHTML = stelle(r.stelle);
+  $('meta').textContent = [`Più ${VOCE && !INSIEME ? 'sillabe' : 'colpi'} a tempo e arriva la prima stella.`, manca(r.errori, 'sillaba', 'sillabe') + ' per la seconda stella.', manca(N - r.perfetti, 'sillaba perfetta', 'sillabe perfette') + ' per la terza stella.', 'Tutte le stelle sono tue.'][r.stelle];
+  $('esitoPunti').textContent = r.punti;
+  $('record').hidden = !(prima?.punti && r.punti > prima.punti);
   $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
-  $('esitoParti').hidden = !INSIEME;
-  if (INSIEME) $('esitoParti').textContent = `Voce a tempo ${giuste('voce')} su ${N}, dita ${giuste('dita')} su ${N}`;
-  const ora = totale(), guadagno = ora - avevo;
-  $('guadagno').textContent = guadagno > 0 ? `${prima?.punti ? 'Record! ' : ''}+${guadagno}` : `Il tuo record: ${prima.punti}`; $('guadagno').className = guadagno > 0 ? 'su' : '';
+  $('esitoParti').textContent = INSIEME ? `Voce a tempo ${giuste('voce')} su ${N}, dita ${giuste('dita')} su ${N}.` : '';
   const veloce = g.bpm < VELOCITA.at(-1) && apertaV(scelta, g.bpm + 10), dopo = scelta + 1 < SEQUENZE.length && aperta(scelta + 1);
-  $('novita').textContent = !veloce && g.bpm < VELOCITA.at(-1) ? `Per salire a ${g.bpm + 10} serve la stella "Senza errori".` : '';
-  const tasto = (id, icona, testo) => { $(id).innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icona}</svg><span>${testo}</span>`; };
-  $('piuVeloce').hidden = !veloce; tasto('piuVeloce', '<path d="M4 18a9 9 0 1 1 16 0M12 14l5-6"/>', `Sali a <b>${g.bpm + 10}</b>`);
-  $('successiva').hidden = !dopo; if (dopo) tasto('successiva', '<path d="M4 12h15M13 6l6 6-6 6"/>', `Vai a <span class="mini">${SEQUENZE[scelta + 1].sillabe.map(x => `<em class="${x}">${x}</em>`).join('')}</span>`);
+  const tasto = (id, icona, testo) => { $(id).innerHTML = `${icona[1] === 's' ? icona : `<svg viewBox="0 0 24 24" aria-hidden="true">${icona}</svg>`}<span>${testo}</span>`; };
+  $('piuVeloce').hidden = !veloce; tasto('piuVeloce', '<path d="M4 18a9 9 0 1 1 16 0M12 14l5-6"/>', `Sali a ${g.bpm + 10} bpm`);
+  $('successiva').hidden = !dopo && !r.stelle; tasto('successiva', RAZZO, 'Prossimo pianeta');
   tasto('riprova', '<path d="M19 12a7 7 0 1 1-2-5M18 3v4.500h-4.500"/>', 'Riprova');
-  $('altroLivello').hidden = LIVELLO === 3 || r.stelle < 2; tasto('altroLivello', '<path d="M5 20v-5h5v-5h5V5h5"/>', `Livello ${LIVELLO + 1}`);
-  // Il passo avanti e' il tasto grande. Se la partita non e' bastata, il tasto grande e' Riprova.
-  const passo = veloce && r.pulita ? 'piuVeloce' : dopo && r.stelle >= 1 ? 'successiva' : 'riprova';
+  // Il tasto grande: con almeno una stella si vola al prossimo pianeta, altrimenti si riprova.
+  const passo = r.stelle ? 'successiva' : 'riprova';
   for (const id of ['piuVeloce', 'successiva', 'riprova']) $(id).className = id === passo ? 'passo' : 'altro';
   $(passo).parentElement.prepend($(passo));
   $('misure').hidden = !dati.prove && !sordo;
@@ -387,37 +386,23 @@ function fine() {
   }
   mostra('esito'); scrollTo(0, 0);
   const novita = []; if (dopo && !primaAperta) novita.push('ritmo'); if (veloce && !primaV) novita.push('velocita');
-  premia(g, r, avevo, ora, novita);
+  premia(g, r, novita);
 }
 // ---------- la premiazione ----------
-// Prima i colpi uno per uno, con i punti che salgono, poi le stelle conquistate, poi il totale, poi la festa se si apre qualcosa.
+// Prima le stelle, una alla volta, poi i punti che salgono, poi la festa se si apre qualcosa.
 // Chi tocca un tasto non deve aspettare: ogni passo controlla di essere ancora su questa schermata.
 const nota = (nome, passo, volume = .5) => { try { if (Motore.ctx?.state === 'running' && !Motore.daRifare) Motore.suona(nome, 0, volume, passo); } catch (e) {} };
 const salto = (el, da = .2) => el.animate?.([{ transform: `scale(${da})`, opacity: 0 }, { transform: 'scale(1.250)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, easing: 'ease-out' });
-async function premia(g, r, avevo, ora, novita) {
-  $('totale').textContent = ora;
+async function premia(g, r, novita) {
   const qui = () => schermo === 'esito' && ultima.g === g, attesa = ms => new Promise(f => setTimeout(f, ms));
   if (!calmo.matches) {
-    const colpi = [...$('colpi').children], premi = [...$('esitoStelle').children], VAL = { perfetto: 3, buono: 2, soloDita: 1, soloVoce: 1 };
-    $('totale').textContent = avevo; $('esito').classList.add('attesa');
-    for (const x of colpi) x.classList.add('spento'); for (const x of premi) x.classList.add('spento');
-    $('esitoPunti').textContent = '0 punti';
-    const finale = () => { $('esito').classList.remove('attesa'); for (const x of [...colpi, ...premi]) x.classList.remove('spento'); if (ultima.g === g) { $('esitoPunti').textContent = r.punti + ' punti'; $('totale').textContent = ora; } };
-    let punti = 0; await attesa(350);
-    for (const [i, x] of colpi.entries()) {
-      if (!qui()) return finale();
-      x.classList.remove('spento'); const v = VAL[g.note[i].esito] || 0; punti += v;
-      if (v) nota('clic', 1 + i / colpi.length, .35);
-      $('esitoPunti').textContent = Math.round(punti * VALORE[g.bpm]) + ' punti'; await attesa(1100 / colpi.length);
-    }
-    for (const [i, x] of premi.entries()) {
-      await attesa(i < r.stelle ? 330 : 120); if (!qui()) return finale();
-      x.classList.remove('spento'); if (i < r.stelle) { salto(x.firstElementChild); nota('campanella', [1, 1.26, 1.5][i] / 2, .7); }
-    }
-    await attesa(300); if (!qui()) return finale();
-    $('esito').classList.remove('attesa'); salto($('guadagno'));
-    for (let u = 1; ora > avevo && u <= 20; u++) { if (!qui()) return finale(); $('totale').textContent = Math.round(avevo + (ora - avevo) * u / 20); await attesa(28); }
-    finale();
+    const premi = [...$('esitoStelle').children].slice(0, r.stelle);
+    const finale = () => { for (const x of premi) x.classList.add('piena'); if (ultima.g === g) $('esitoPunti').textContent = r.punti; };
+    for (const x of premi) x.classList.remove('piena'); $('esitoPunti').textContent = 0;
+    await attesa(350);
+    for (const [i, x] of premi.entries()) { if (!qui()) return finale(); x.classList.add('piena'); salto(x); nota('campanella', [1, 1.26, 1.5][i] / 2, .7); await attesa(330); }
+    for (let u = 1; u <= 20; u++) { if (!qui()) return finale(); $('esitoPunti').textContent = Math.round(r.punti * u / 20); if (u % 4 === 0) nota('clic', 1 + u / 20, .35); await attesa(30); }
+    finale(); if (!$('record').hidden) salto($('record'));
   }
   if (!novita.length) return;
   await attesa(700); if (qui()) festeggia(g, novita);
@@ -427,8 +412,9 @@ async function festeggia(g, novita) {
   const q = SEQUENZE[scelta + 1], v = g.bpm + 10, attesa = ms => new Promise(f => setTimeout(f, ms));
   $('apreTitolo').textContent = novita.length > 1 ? 'Due conquiste!' : novita[0] === 'ritmo' ? 'Nuovo pianeta!' : 'Nuova velocità!';
   $('premi').innerHTML = novita.map(x => x === 'ritmo' ? `<div class="premio tondo">${pianeta(q, null, 'grigia')}</div>`
-    : `<div class="premio"><span class="bande n1"><em class="vel grigia"><b>${v}</b>${NOMI[v]}</em></span></div>`).join('');
+    : `<div class="premio"><span class="bande n1"><em class="vel grigia"><b>${v} bpm</b>${NOMI[v]}</em></span></div>`).join('');
   $('apre').classList.toggle('cielo', novita.includes('ritmo')); // il giallo di TA sparirebbe sul giallo
+  $('apreAvanti').textContent = novita.includes('ritmo') ? 'Vola!' : 'Evviva!';
   mostra('apre');
   const bande = [...$('premi').querySelectorAll('em,.spicchio')];
   if (calmo.matches) { for (const x of bande) x.classList.remove('grigia'); return; }
@@ -473,20 +459,14 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (gara || schermo === 'silenzio') { avvio = 0; chiudi(); prepara(scelta); } });
 $('lascia').onclick = () => { avvio = 0; prepara(scelta); };
-// I quattro colori della prima schermata suonano: servono anche a controllare il volume.
-$('poster').onclick = async e => {
-  const el = e.target.closest('.tasto'); if (!el) return;
-  try { if (Motore.ctx?.state !== 'running' || Motore.daRifare) await Motore.avvia(Orecchio.flusso ? 'play-and-record' : 'playback'); Motore.suona(el.dataset.s); } catch (x) { return; }
-  el.classList.add('acceso', 'giu'); setTimeout(() => el.classList.remove('acceso', 'giu'), 160);
-};
-$('via').onclick = () => elenco(); $('gioca').onclick = gioca; $('riprova').onclick = gioca;
-$('lista').onclick = e => { const b = e.target.closest('.seq'); if (b) prepara(+b.dataset.i); };
+$('gioca').onclick = gioca; $('riprova').onclick = gioca;
+$('lista').onclick = e => { const b = e.target.closest('.seq'); if (b) elenco(+b.dataset.i, true); };
 $('velocita').onclick = e => { const b = e.target.closest('button'); if (b) { bpm = +b.dataset.v; prepara(scelta); } };
-$('apreAvanti').onclick = () => mostra('esito');
+$('apreAvanti').onclick = () => $('apre').classList.contains('cielo') ? elenco(scelta + 1, true) : mostra('esito');
 $('piuVeloce').onclick = () => { bpm += 10; gioca(); };
-$('successiva').onclick = () => { dati.razzo = scelta; elenco(scelta + 1, true); };
+$('successiva').onclick = () => elenco(dopoDi(scelta), true);
 $('esci').onclick = () => { chiudi(); prepara(scelta); };
-for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: () => elenco(), opzioni: () => mostra('inizio'), esito: () => elenco(), chi: () => mostra('home') })[schermo]();
+for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => history.state ? history.back() : mostra('home'), pronti: () => elenco(scelta), opzioni: () => elenco(), esito: () => elenco(), chi: () => mostra('home') })[schermo]();
 $('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('volumeVoce').value = dati.volumeVoce; $('regTesto').textContent = ''; mostra('opzioni'); };
 for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
 $('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
@@ -498,8 +478,6 @@ $('copia').onclick = async () => { try { await navigator.clipboard.writeText(csv
 // Un livello si apre senza ricaricare la pagina: cosi' il microfono si chiede una volta per visita.
 function livello(n) {
   LIVELLO = n; VOCE = n !== 2; DITA = n !== 1; INSIEME = n === 3; carica();
-  $('livello').textContent = ['Livello 1: Voce', 'Livello 2: Dita', 'Livello 3: Voce e dita'][n - 1];
-  $('sottotitolo').textContent = INSIEME ? 'Di\' la sillaba e suonala con le dita, nello stesso momento. La voce non viene registrata.' : VOCE ? 'Di\' le quattro sillabe a tempo. Tocca i colori per sentirle. La voce non viene registrata.' : 'Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.';
   $('istruzioni').textContent = INSIEME ? 'Di\' forte la sillaba e tocca il suo tasto quando la pallina ci cade sopra. Tieni il telefono vicino, senza cuffie.' : VOCE ? 'Di\' forte la sillaba quando la pallina ci cade sopra. Tieni il telefono vicino, senza cuffie.'
     : 'Tocca il tasto giusto quando la pallina cade sulla sua sillaba.';
   $('aiutoMisure').textContent = `Anticipo e ritardo di ogni ${VOCE ? 'sillaba' : 'tocco'} a fine partita`;
@@ -507,18 +485,16 @@ function livello(n) {
   for (const e of document.querySelectorAll('.soloVoce')) e.hidden = !VOCE;
   // Con il microfono acceso iPhone abbassa i suoni: nel livello 2 non serve.
   if (!VOCE && Orecchio.flusso) { Orecchio.spegni(); Motore.daRifare = true; }
-  bpm = 70; scelta = 0; disponi(); mostra('inizio');
+  bpm = 70; scelta = 0; disponi();
 }
-$('vaiVoce').onclick = () => { history.pushState(1, ''); livello(1); };
-$('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); };
-$('vaiInsieme').onclick = () => { history.pushState(3, ''); livello(3); };
-$('altroLivello').onclick = () => { const n = LIVELLO + 1; history.replaceState(n, ''); livello(n); };
+$('vaiVoce').onclick = () => { history.pushState(1, ''); livello(1); elenco(); };
+$('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); elenco(); };
+$('vaiInsieme').onclick = () => { history.pushState(3, ''); livello(3); elenco(); };
 $('io').onclick = () => { $('campoNome').value = nome; mostra('chi'); $('campoNome').focus(); };
 $('chi').onsubmit = e => { e.preventDefault(); nome = $('campoNome').value.trim(); try { localStorage.setItem('ritmo-nel-corpo-io', JSON.stringify({ nome })); } catch (x) {} $('campoNome').blur(); mostra('home'); };
-$('casa').onclick = () => history.state ? history.back() : mostra('home');
-addEventListener('popstate', e => { avvio = 0; chiudi(); e.state ? livello(e.state) : mostra('home'); });
+addEventListener('popstate', e => { avvio = 0; chiudi(); if (e.state) { livello(e.state); elenco(); } else mostra('home'); });
 if (history.state) history.replaceState(null, '');
 const richiesto = +new URLSearchParams(location.search).get('livello');
-if ([1, 2, 3].includes(richiesto)) livello(richiesto); else { livello(2); mostra('home'); }
+if ([1, 2, 3].includes(richiesto)) { livello(richiesto); elenco(); } else { livello(2); mostra('home'); }
 
 }

@@ -10,12 +10,12 @@ const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
 let LIVELLO = 2, VOCE = false, DITA = true, INSIEME = false, CHIAVE = '', dati = {};
 function carica() {
   CHIAVE = 'ritmo-nel-corpo-l' + LIVELLO;
-  dati = { risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
+  dati = { regole: 2, risultati: {}, mancino: false, tutto: false, prove: false, base: 'musica', ritardo: 0, volumeVoce: 1, giro: null };
   try { dati = { ...dati, ...JSON.parse(localStorage.getItem(CHIAVE) || '{}') }; } catch (e) {}
 }
 const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch (e) {} };
 const ris = (i, v) => dati.risultati[SEQUENZE[i].id + '-' + v];
-const aperta = i => dati.tutto || i === 0 || VELOCITA.some(v => ris(i - 1, v)?.stelle >= 2);
+const aperta = i => dati.tutto || i === 0 || VELOCITA.some(v => ris(i - 1, v)?.stelle >= 1);
 const apertaV = (i, v) => aperta(i) && (dati.tutto || v === 70 || !!ris(i, v - 10)?.pulita);
 // Nome e punti del bambino. Per ora restano sul telefono: qui si aggancera' il profilo personale.
 const letto = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
@@ -23,6 +23,15 @@ const risultatiDi = n => (n === LIVELLO ? dati : letto('ritmo-nel-corpo-l' + n))
 const totale = () => [1, 2, 3].reduce((a, n) => a + Object.values(risultatiDi(n)).reduce((b, r) => b + r.punti, 0), 0);
 // Il livello piu' alto in cui ha gia' conquistato almeno una stella.
 const livelloMio = () => [3, 2, 1].find(n => Object.values(risultatiDi(n)).some(r => r.stelle)) || 1;
+// Fino alla 0.07 le stelle avevano altre regole: si ricalcolano una volta dai risultati salvati.
+for (const n of [1, 2, 3]) {
+  const k = 'ritmo-nel-corpo-l' + n, d = letto(k); if (!d.risultati || d.regole === 2) continue;
+  for (const [id, r] of Object.entries(d.risultati)) {
+    const [seq, v] = id.split('-'), tutti = 3 * RIPETIZIONI * SEQUENZE.find(q => q.id === seq).sillabe.length * VALORE[v];
+    r.stelle = r.punti >= tutti ? 3 : r.pulita ? 2 : r.stelle >= 2 ? 1 : 0;
+  }
+  d.regole = 2; try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) {}
+}
 let nome = letto('ritmo-nel-corpo-io').nome || '';
 function chiSono() {
   for (const e of document.querySelectorAll('.mioNome')) e.textContent = nome || (e.dataset.vuoto ?? '');
@@ -55,8 +64,8 @@ function disponi() {
 }
 function elenco() {
   chiSono();
-  // Il prossimo ritmo da conquistare: il primo aperto che non ha ancora due stelle.
-  const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0)), prossimo = SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < 2);
+  // Il prossimo ritmo da conquistare: il primo aperto senza stelle, poi il primo a cui ne manca una.
+  const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0)), cerca = x => SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < x), prossimo = cerca(1) >= 0 ? cerca(1) : cerca(3);
   $('lista').innerHTML = [2, 3, 4].map(n => {
     const gruppo = SEQUENZE.map((q, i) => ({ q, i })).filter(x => x.q.sillabe.length === n), prese = gruppo.reduce((a, x) => a + migliore(x.i), 0);
     return `<section><h2>${n} sillabe<span class="stelle">${prese}/${gruppo.length * 3}${stella(true)}</span></h2><div class="carte">${gruppo.map(({ q, i }) =>
@@ -280,15 +289,10 @@ function accendi(s) { for (const el of $('tasti').children) { el.classList.toggl
 function valuta(g) {
   const conta = e => g.note.filter(n => n.esito === e).length, N = g.note.length;
   const grezzi = conta('perfetto') * 3 + conta('buono') * 2 + conta('soloDita') + conta('soloVoce'), perc = Math.round(100 * grezzi / (3 * N));
-  return { perc, stelle: perc >= 90 ? 3 : perc >= 65 ? 2 : perc >= 50 ? 1 : 0, punti: Math.round(grezzi * VALORE[g.bpm]),
-    pulita: conta('perfetto') + conta('buono') === N, perfetti: conta('perfetto'), buoni: conta('buono'), errori: N - conta('perfetto') - conta('buono') };
-}
-// Il totale sale contando, dal vecchio al nuovo.
-function sali(da, a) {
-  const inizio = performance.now(); chiSono(); $('guadagno').textContent = a > da ? `+${a - da}` : '';
-  if (a === da || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const passo = () => { const u = Math.min(1, (performance.now() - inizio - 300) / 900); $('totale').textContent = Math.round(da + (a - da) * Math.max(0, u)); if (u < 1 && schermo === 'esito') requestAnimationFrame(passo); };
-  $('totale').textContent = da; requestAnimationFrame(passo);
+  // Tre conquiste diverse: andare a tempo (apre il ritmo dopo), zero errori (apre la velocita' dopo), tutti perfetti.
+  const pulita = conta('perfetto') + conta('buono') === N;
+  return { perc, stelle: conta('perfetto') === N ? 3 : pulita ? 2 : perc >= 65 ? 1 : 0, punti: Math.round(grezzi * VALORE[g.bpm]),
+    pulita, perfetti: conta('perfetto'), buoni: conta('buono'), errori: N - conta('perfetto') - conta('buono') };
 }
 let ultima = null;
 function fine() {
@@ -296,7 +300,7 @@ function fine() {
   const primaAperta = scelta + 1 < SEQUENZE.length && aperta(scelta + 1), primaV = apertaV(scelta, g.bpm + 10);
   dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
   salva(); ultima = { g, r }; chiudi();
-  $('esitoTitolo').textContent = ['Quasi! Riprova', 'Ci sei quasi', 'Bravissimo ritmo', 'Ritmo perfetto'][r.stelle];
+  $('esitoTitolo').textContent = ['Ci sei quasi!', 'Sei a tempo!', 'Senza errori!', 'Ritmo perfetto!'][r.stelle];
   const muti = g.note.filter(n => (INSIEME ? n.voce.esito : n.esito) === 'saltato').length, sordo = VOCE && muti >= g.note.length / 3;
   $('aiutoVoce').hidden = !sordo;
   if (VOCE) {
@@ -306,21 +310,27 @@ function fine() {
     if (sordo) Orecchio.tara = null; // la prossima partita riascolta la stanza
   }
   Orecchio.campioni = null;
-  $('esitoStelle').innerHTML = stelle(r.stelle);
-  $('esitoPunti').textContent = r.punti + ' punti'; sali(avevo, totale());
+  const N = g.note.length, giuste = chi => g.note.filter(n => buona(n[chi])).length;
+  $('esitoStelle').innerHTML = [['A tempo', ''], ['Senza errori', `${N - r.errori} di ${N}`], ['Tutti perfetti', `${r.perfetti} di ${N}`]].map(([t, x], i) => `<div class="${i < r.stelle ? 'presa' : ''}">${stella(i < r.stelle)}<b>${t}</b><span>${x}</span></div>`).join('');
+  $('esitoPunti').textContent = r.punti + ' punti';
+  $('colpi').innerHTML = g.note.map(n => `<i class="${n.esito}"></i>`).join(''); $('colpi').style.setProperty('--n', Math.min(N, 16));
+  $('conti').innerHTML = [['perfetto', r.perfetti, r.perfetti === 1 ? 'Perfetto' : 'Perfetti'], ['buono', r.buoni, r.buoni === 1 ? 'Buono' : 'Buoni'], ['rifare', r.errori, 'Da rifare']].map(([c, n, t]) => `<div class="${c}"><b>${n}</b>${t}</div>`).join('');
   $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
-  const giuste = chi => g.note.filter(n => buona(n[chi])).length;
   $('esitoParti').hidden = !INSIEME;
-  if (INSIEME) $('esitoParti').textContent = `Voce a tempo ${giuste('voce')} su ${g.note.length}, dita ${giuste('dita')} su ${g.note.length}`;
+  if (INSIEME) $('esitoParti').textContent = `Voce a tempo ${giuste('voce')} su ${N}, dita ${giuste('dita')} su ${N}`;
+  const ora = totale(), guadagno = ora - avevo;
+  $('guadagno').textContent = guadagno > 0 ? `${prima?.punti ? 'Record! ' : ''}+${guadagno}` : `Il tuo record: ${prima.punti}`; $('guadagno').className = guadagno > 0 ? 'su' : '';
   const veloce = g.bpm < VELOCITA.at(-1) && apertaV(scelta, g.bpm + 10), dopo = scelta + 1 < SEQUENZE.length && aperta(scelta + 1);
-  $('novita').textContent = veloce && !primaV ? `Senza errori! Hai aperto la velocità ${g.bpm + 10}.` : dopo && !primaAperta ? `Hai aperto ${SEQUENZE[scelta + 1].nome}.` : !veloce && g.bpm < VELOCITA.at(-1) ? `Per salire a ${g.bpm + 10} serve una partita senza errori.` : prima && r.punti <= prima.punti ? `Il tuo record è ${prima.punti} punti.` : '';
-  $('piuVeloce').hidden = !veloce; $('piuVeloce').textContent = `Sali a ${g.bpm + 10}`;
-  $('successiva').hidden = !dopo; if (dopo) $('successiva').textContent = `Vai a ${SEQUENZE[scelta + 1].nome}`;
+  $('novita').textContent = !veloce && g.bpm < VELOCITA.at(-1) ? `Per salire a ${g.bpm + 10} serve la stella "Senza errori".` : '';
+  const tasto = (id, icona, testo) => { $(id).innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icona}</svg><span>${testo}</span>`; };
+  $('piuVeloce').hidden = !veloce; tasto('piuVeloce', '<path d="M4 18a9 9 0 1 1 16 0M12 14l5-6"/>', `Sali a <b>${g.bpm + 10}</b>`);
+  $('successiva').hidden = !dopo; if (dopo) tasto('successiva', '<path d="M4 12h15M13 6l6 6-6 6"/>', `Vai a <span class="mini">${SEQUENZE[scelta + 1].sillabe.map(x => `<em class="${x}">${x}</em>`).join('')}</span>`);
+  tasto('riprova', '<path d="M19 12a7 7 0 1 1-2-5M18 3v4.500h-4.500"/>', 'Riprova');
+  $('altroLivello').hidden = LIVELLO === 3 || r.stelle < 2; tasto('altroLivello', '<path d="M5 20v-5h5v-5h5V5h5"/>', `Livello ${LIVELLO + 1}`);
   // Il passo avanti e' il tasto grande. Se la partita non e' bastata, il tasto grande e' Riprova.
-  const passo = veloce && r.pulita ? 'piuVeloce' : dopo && r.stelle >= 2 ? 'successiva' : 'riprova';
-  for (const id of ['piuVeloce', 'successiva', 'riprova']) $(id).className = id === passo ? 'grande' : 'piano';
+  const passo = veloce && r.pulita ? 'piuVeloce' : dopo && r.stelle >= 1 ? 'successiva' : 'riprova';
+  for (const id of ['piuVeloce', 'successiva', 'riprova']) $(id).className = id === passo ? 'passo' : 'altro';
   $(passo).parentElement.prepend($(passo));
-  $('altroLivello').hidden = LIVELLO === 3 || r.stelle < 3; $('altroLivello').textContent = `Prova il livello ${LIVELLO + 1}`;
   $('misure').hidden = !dati.prove && !sordo;
   $('datiAscolto').textContent = g.ascolto ? 'Ascolto: ' + g.ascolto : '';
   if (dati.prove || sordo) {
@@ -329,7 +339,64 @@ function fine() {
     $('numeri').textContent = INSIEME ? `Voce: ${frase('voce')}. Dita: ${frase('dita')}, tocchi in più ${g.extra}.` : v.length ? `Scarto medio ${m.toFixed(0)} ms, variabilità ${sd.toFixed(0)} ms${VOCE ? '' : ', tocchi in più ' + g.extra}` : 'Niente da misurare';
     $('barre').innerHTML = g.note.map(n => `<i class="${n.esito}" style="--y:${n.scarto === null ? 0 : Math.max(-1, Math.min(1, n.scarto / .3))}"></i>`).join('');
   }
-  mostra('esito');
+  mostra('esito'); scrollTo(0, 0);
+  const novita = []; if (dopo && !primaAperta) novita.push('ritmo'); if (veloce && !primaV) novita.push('velocita');
+  premia(g, r, avevo, ora, novita);
+}
+// ---------- la premiazione ----------
+// Prima i colpi uno per uno, con i punti che salgono, poi le stelle conquistate, poi il totale, poi la festa se si apre qualcosa.
+// Chi tocca un tasto non deve aspettare: ogni passo controlla di essere ancora su questa schermata.
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+const nota = (nome, passo, volume = .5) => { try { if (Motore.ctx?.state === 'running' && !Motore.daRifare) Motore.suona(nome, 0, volume, passo); } catch (e) {} };
+const salto = (el, da = .2) => el.animate?.([{ transform: `scale(${da})`, opacity: 0 }, { transform: 'scale(1.250)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, easing: 'ease-out' });
+async function premia(g, r, avevo, ora, novita) {
+  $('totale').textContent = ora;
+  const qui = () => schermo === 'esito' && ultima.g === g, attesa = ms => new Promise(f => setTimeout(f, ms));
+  if (!calmo.matches) {
+    const colpi = [...$('colpi').children], premi = [...$('esitoStelle').children], VAL = { perfetto: 3, buono: 2, soloDita: 1, soloVoce: 1 };
+    $('totale').textContent = avevo; $('esito').classList.add('attesa');
+    for (const x of colpi) x.classList.add('spento'); for (const x of premi) x.classList.add('spento');
+    $('esitoPunti').textContent = '0 punti';
+    const finale = () => { $('esito').classList.remove('attesa'); for (const x of [...colpi, ...premi]) x.classList.remove('spento'); if (ultima.g === g) { $('esitoPunti').textContent = r.punti + ' punti'; $('totale').textContent = ora; } };
+    let punti = 0; await attesa(350);
+    for (const [i, x] of colpi.entries()) {
+      if (!qui()) return finale();
+      x.classList.remove('spento'); const v = VAL[g.note[i].esito] || 0; punti += v;
+      if (v) nota('clic', 1 + i / colpi.length, .35);
+      $('esitoPunti').textContent = Math.round(punti * VALORE[g.bpm]) + ' punti'; await attesa(1100 / colpi.length);
+    }
+    for (const [i, x] of premi.entries()) {
+      await attesa(i < r.stelle ? 330 : 120); if (!qui()) return finale();
+      x.classList.remove('spento'); if (i < r.stelle) { salto(x.firstElementChild); nota('campanella', [1, 1.26, 1.5][i] / 2, .7); }
+    }
+    await attesa(300); if (!qui()) return finale();
+    $('esito').classList.remove('attesa'); salto($('guadagno'));
+    for (let u = 1; ora > avevo && u <= 20; u++) { if (!qui()) return finale(); $('totale').textContent = Math.round(avevo + (ora - avevo) * u / 20); await attesa(28); }
+    finale();
+  }
+  if (!novita.length) return;
+  await attesa(700); if (qui()) festeggia(g, novita);
+}
+// La carta grigia si colora davanti al bambino, una sillaba alla volta, con il suo suono.
+async function festeggia(g, novita) {
+  const q = SEQUENZE[scelta + 1], v = g.bpm + 10, attesa = ms => new Promise(f => setTimeout(f, ms));
+  $('apreTitolo').textContent = novita.length > 1 ? 'Due conquiste!' : novita[0] === 'ritmo' ? 'Nuovo ritmo!' : 'Nuova velocità!';
+  $('premi').innerHTML = novita.map(x => x === 'ritmo' ? `<div class="premio"><span class="bande n${q.sillabe.length}">${q.sillabe.map(s => `<em class="${s} grigia">${s}</em>`).join('')}</span></div>`
+    : `<div class="premio"><span class="bande n1"><em class="vel grigia"><b>${v}</b>${NOMI[v]}</em></span></div>`).join('');
+  mostra('apre');
+  const bande = [...$('premi').querySelectorAll('em')];
+  if (calmo.matches) { for (const x of bande) x.classList.remove('grigia'); return; }
+  await attesa(600);
+  for (const x of bande) { if (schermo !== 'apre') return; x.classList.remove('grigia'); salto(x, .9); if (x.classList.contains('vel')) nota('pieno', 2, .9); else nota(x.textContent, 1, 1); await attesa(430); }
+  if (schermo !== 'apre') return;
+  for (const p of $('premi').children) salto(p, .85);
+  for (const [i, k] of [1, 1.26, 1.5, 2].entries()) setTimeout(() => schermo === 'apre' && nota('pieno', k, .6), i * 110);
+  const C = ['--pum', '--ci', '--za', '#fff'], R = Math.max(innerWidth, innerHeight) * .7;
+  for (let i = 0; i < 44; i++) {
+    const c = document.createElement('i'), a = Math.random() * 2 * Math.PI, d = R * (.35 + Math.random() * .65); c.className = 'coriandolo'; c.style.background = C[i % 4][0] === '#' ? C[i % 4] : `var(${C[i % 4]})`;
+    $('apre').append(c);
+    c.animate([{ transform: 'translate(0,0) scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 60}px) rotate(${Math.random() * 500}deg)`, opacity: 1, offset: .55, easing: 'ease-in' }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d + 260}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 900, easing: 'cubic-bezier(.1,.8,.4,1)' }).onfinish = () => c.remove();
+  }
 }
 const csv = () => `versione ${VERSIONE}, livello ${LIVELLO}${ultima.g.ascolto ? '\n' + ultima.g.ascolto : ''}\n` + 'sequenza,bpm,numero,sillaba,esito,scarto_ms' + (ultima.g.note[0].voce ? ',voce,voce_ms,dita,dita_ms' : '') + '\n' + ultima.g.note.map(n => [ultima.g.seq.nome, ultima.g.bpm, n.i + 1, n.s, n.esito, n.scarto === null ? '' : Math.round(n.scarto * 1000), ...(n.voce ? [n.voce, n.dita].flatMap(p => [p.esito, p.d === null ? '' : Math.round(p.d * 1000)]) : [])].join(',')).join('\n');
 
@@ -369,6 +436,7 @@ $('poster').onclick = async e => {
 $('via').onclick = elenco; $('gioca').onclick = gioca; $('riprova').onclick = gioca;
 $('lista').onclick = e => { const b = e.target.closest('.seq'); if (b) prepara(+b.dataset.i); };
 $('velocita').onclick = e => { const b = e.target.closest('button'); if (b) { bpm = +b.dataset.v; prepara(scelta); } };
+$('apreAvanti').onclick = () => mostra('esito');
 $('piuVeloce').onclick = () => { bpm += 10; gioca(); };
 $('successiva').onclick = () => prepara(scelta + 1);
 $('esci').onclick = () => { chiudi(); prepara(scelta); };

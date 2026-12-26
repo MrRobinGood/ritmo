@@ -103,11 +103,34 @@ em.PUM,em.CI,em.ZA{color:#fff}
 .anello{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;border:8px solid #fff;pointer-events:none;opacity:0}
 #binario{height:8px;background:#ece9f2}#avanti{height:100%;background:#ff9d00;transform-origin:0 0;transform:scaleX(0)}
 
-#esito .pagina{display:grid;justify-items:center;text-align:center;gap:12px}
-#esito .testa{justify-self:stretch}
-#esitoStelle svg{width:clamp(76px,24vw,120px)}#esitoPunti{font-size:40px;line-height:1;background:none;color:var(--ink);padding:0;min-height:0}
-#esito p{margin:0}.bottoni{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
-#misure{justify-self:stretch;text-align:start;border-top:2px solid #ece9f2;margin-top:18px;padding-top:14px}
+#esito{background:var(--ink);color:#fff;min-height:100%}
+#esito .pagina{display:grid;justify-items:center;text-align:center;gap:11px;max-width:480px;padding-block:12px 20px}
+#esito .testa{justify-self:stretch;margin:0}#esito .freccia{color:var(--ink)}#esito .borsa{background:#3a3548}
+#esito h1{font-size:clamp(30px,9vw,46px)}#esito p{margin:0}
+#esitoStelle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+#esitoStelle div{display:grid;justify-items:center;line-height:1.250;font-size:15px;color:#a9a3b8}#esitoStelle b{font-size:16px}
+#esitoStelle svg{width:min(23vw,96px);fill:#2c2838;stroke:#6a6478;stroke-width:1.300;stroke-linejoin:round;overflow:visible;margin-bottom:6px}
+#esitoStelle .presa{color:#fff}#esitoStelle .presa svg{fill:#ffc51f;stroke:#ffc51f}
+#esitoStelle .spento svg{fill:#2c2838;stroke:#6a6478}#esitoStelle .spento{color:#a9a3b8}
+#punteggio{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px}#esitoPunti{font-size:clamp(38px,12vw,60px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#guadagno{font-size:17px;color:#d6d1e2}#guadagno.su{font-size:18px;background:#ffc51f;color:var(--ink);border-radius:99px;padding:5px 13px}.attesa #guadagno{visibility:hidden}
+#colpi{display:grid;grid-template-columns:repeat(var(--n,16),1fr);gap:4px;width:100%}#colpi i{height:20px;border-radius:5px;background:#575168}
+#colpi .perfetto{background:#ffc51f}#colpi .buono{background:#fff}#colpi .spento{background:#2c2838}
+#conti{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}#conti div{border-radius:16px;padding:5px 4px 7px;font-weight:700;font-size:15px;line-height:1.200;background:#575168}
+#conti b{display:block;font-size:32px;line-height:1.050}#conti .perfetto{background:#ffc51f;color:var(--ink)}#conti .buono{background:#fff;color:var(--ink)}
+.solovoce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bottoni{display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:4px}
+.bottoni svg{fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round;flex:none}.bottoni button:active{transform:scale(.97)}
+.passo{order:-1;flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:14px;min-height:72px;border-radius:24px;background:var(--ci);color:var(--ink);font-weight:800;font-size:28px;line-height:1.100}.passo svg{width:38px}
+.altro{flex:1 1 0;display:grid;justify-items:center;align-content:center;gap:2px;min-height:80px;padding:6px;border-radius:20px;background:#3a3548;color:#fff;font-weight:700;font-size:15px;line-height:1.250}.altro svg{width:30px}
+.mini{display:inline-flex;gap:4px;vertical-align:middle}.mini em{padding:4px 9px;border-radius:9px;font-size:.8em;line-height:1.200}.altro .mini{display:flex;justify-content:center;flex-wrap:wrap;margin-top:3px}.altro .mini em{padding:1px 6px;border-radius:6px;font-size:14px}.passo .mini{margin-inline-start:4px}.passo .mini em{box-shadow:0 0 0 2px var(--ink)}
+@media(prefers-reduced-motion:no-preference){.passo svg{animation:spinta 1s ease-in-out infinite}@keyframes spinta{50%{transform:scale(1.180)}}}
+#apre{position:fixed;inset:0;overflow:hidden;background:#ffc51f;display:grid;align-content:center;justify-items:center;gap:34px;padding:20px;text-align:center}#apre h1{font-size:clamp(40px,12vw,64px)}
+#premi{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%}.premio{width:min(100%,290px);border-radius:28px;overflow:hidden;border:7px solid #fff;background:#fff}
+#premi .bande{height:clamp(96px,20vh,150px);font-size:18px}#premi em{font-size:clamp(28px,9vw,40px);transition:background .25s,color .25s}#premi .n3 em{font-size:28px}#premi .n4 em{font-size:26px}#premi em.grigia{background:#c9c4d4;color:#958ea6}
+#premi .vel{background:var(--ink);color:#fff;align-content:center;font-size:22px;line-height:1.100}#premi .vel b{font-size:56px;line-height:1}
+.coriandolo{position:absolute;left:50%;top:45%;width:14px;height:22px;border-radius:4px;pointer-events:none}#apreAvanti{position:relative;z-index:1}
+#misure{justify-self:stretch;text-align:start;background:#fff;color:var(--ink);border-radius:20px;margin-top:10px;padding:14px}
 #barre{display:flex;height:120px;align-items:center;gap:2px;margin:10px 0;background:linear-gradient(#0000 33%,#e2f4e7 33% 67%,#0000 67%)}
 #barre i{flex:1;height:10px;border-radius:3px;background:#14803c;transform:translateY(calc(var(--y)*55px))}
 #barre i.sbagliato,#barre i.presto,#barre i.tardi,#barre i.soloDita,#barre i.soloVoce{background:#6d6878}#barre i.saltato{background:#d9d5e2}
@@ -167,13 +190,16 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <div class="quattro" id="tasti"></div></main>
 
 <main id="esito" hidden><div class="pagina">
-  <div class="testa"><button class="icona freccia indietro" aria-label="Torna ai ritmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button></div>
-  <h1 id="esitoTitolo"></h1><div class="stelle" id="esitoStelle"></div><b class="grande" id="esitoPunti"></b>
-  <div class="riga"><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span class="mieiPunti" id="totale">0</span> in tutto</b><b id="guadagno"></b></div>
-  <p id="esitoConti"></p><p id="esitoParti" hidden></p><p id="novita" style="font-weight:800"></p>
+  <div class="testa"><button class="icona freccia indietro" aria-label="Torna ai ritmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><b class="borsa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/></svg><span id="totale">0</span> in tutto</b></div>
+  <h1 id="esitoTitolo"></h1><div id="esitoStelle"></div>
+  <div id="punteggio"><b id="esitoPunti"></b><b id="guadagno"></b></div>
+  <div id="colpi" aria-hidden="true"></div><div id="conti" aria-hidden="true"></div>
+  <p id="esitoConti" class="solovoce"></p><p id="esitoParti" hidden></p><p id="novita"></p>
   <p id="aiutoVoce" hidden>Ti ho sentito poco. La prossima volta riascolto la stanza: resta in silenzio finché la riga si riempie, poi parla forte.</p>
-  <div class="bottoni"><button class="grande" id="riprova">Riprova</button><button class="grande" id="piuVeloce"></button><button class="grande" id="successiva"></button><button class="piano" id="altroLivello" hidden></button></div>
+  <div class="bottoni"><button id="riprova"></button><button id="piuVeloce"></button><button id="successiva"></button><button class="altro" id="altroLivello" hidden></button></div>
   <section id="misure" hidden><b>Misure per i grandi</b><p id="numeri"></p><p id="datiAscolto"></p><div id="barre"></div><p>Ogni segno è una sillaba. Sopra la fascia verde è in anticipo, sotto è in ritardo.</p><p><button class="piano" id="copia">Copia i numeri</button></p><textarea id="testoCsv" hidden readonly></textarea></section></div></main>
+
+<main id="apre" hidden><h1 id="apreTitolo" role="status"></h1><div id="premi"></div><button class="grande" id="apreAvanti">Evviva!</button></main>
 
 <main id="opzioni" hidden><div class="pagina">
   <div class="testa"><button class="icona freccia indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button></div><h1>Per i grandi</h1>
@@ -191,5 +217,5 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
   <p><span class="soloDita">Al computer: F e J per le mani, V e N per i piedi. </span>Punti e stelle restano su questo dispositivo.</p>
   <button class="piano" id="azzera">Cancella punti e stelle di questo livello</button> <small class="versione"></small></div></main>
 
-<script src="motore.js?v=0.07"></script><script src="orecchio.js?v=0.07"></script><script src="gioco.js?v=0.07"></script>
+<script src="motore.js?v=0.08"></script><script src="orecchio.js?v=0.08"></script><script src="gioco.js?v=0.08"></script>
 </body></html>

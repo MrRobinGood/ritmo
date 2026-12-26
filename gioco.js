@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const TOLLERANZA = { perfetto: .100, buono: .200 }; // livelli 1-3
 const PUNTI = { perfetto: 3, buono: 2 }, VALORE = { 70: 1, 80: 1.5, 90: 2, 100: 2.5, 110: 3, 120: 3.5 };
-const NOMI = { 70: 'Piano', 80: 'Medio', 90: 'Veloce', 100: 'Lampo', 110: 'Turbo', 120: 'Razzo' };
+const NOMI = { 70: 'Piano', 80: 'Medio', 90: 'Andante', 100: 'Veloce', 110: 'Rapido', 120: 'Turbo' };
 const TASTIERA = { f: [0, 0], j: [1, 0], v: [0, 1], n: [1, 1] };
 
 // ---------- dati salvati sul telefono ----------
@@ -17,7 +17,18 @@ const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); 
 const ris = (i, v) => dati.risultati[SEQUENZE[i].id + '-' + v];
 const aperta = i => dati.tutto || i === 0 || VELOCITA.some(v => ris(i - 1, v)?.stelle >= 2);
 const apertaV = (i, v) => aperta(i) && (dati.tutto || v === 70 || !!ris(i, v - 10)?.pulita);
-const totale = () => Object.values(dati.risultati).reduce((a, r) => a + r.punti, 0);
+// Nome e punti del bambino. Per ora restano sul telefono: qui si aggancera' il profilo personale.
+const letto = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+const risultatiDi = n => (n === LIVELLO ? dati : letto('ritmo-nel-corpo-l' + n)).risultati || {};
+const totale = () => [1, 2, 3].reduce((a, n) => a + Object.values(risultatiDi(n)).reduce((b, r) => b + r.punti, 0), 0);
+// Il livello piu' alto in cui ha gia' conquistato almeno una stella.
+const livelloMio = () => [3, 2, 1].find(n => Object.values(risultatiDi(n)).some(r => r.stelle)) || 1;
+let nome = letto('ritmo-nel-corpo-io').nome || '';
+function chiSono() {
+  for (const e of document.querySelectorAll('.mioNome')) e.textContent = nome || (e.dataset.vuoto ?? '');
+  for (const e of document.querySelectorAll('.mieiPunti')) e.textContent = totale();
+  $('mioLivello').textContent = 'Livello ' + livelloMio(); $('livelloScelta').textContent = 'Livello ' + LIVELLO;
+}
 
 // ---------- disegni ----------
 const MANO = '<path d="M30 92V60L14 46q-7-8 0-13 6-4 13 3l9 9V17q0-7 6-7t6 7v20h3V10q0-7 6.500-7T64 10v27h3V15q0-7 6-7t6 7v25h3V25q0-6 5.500-6T93 25v40q0 16-11 27z"/>';
@@ -29,7 +40,7 @@ const stelle = n => [0, 1, 2].map(i => stella(i < n)).join('');
 // ---------- schermate ----------
 let schermo = 'inizio', scelta = 0, bpm = 70, gara = null, raf = 0;
 function mostra(nome) {
-  schermo = nome;
+  schermo = nome; if (nome === 'home') chiSono();
   for (const s of document.querySelectorAll('main')) s.hidden = s.id !== nome;
   document.body.dataset.schermo = nome;
 }
@@ -43,15 +54,16 @@ function disponi() {
   $('poster').innerHTML = html;
 }
 function elenco() {
-  $('punti').textContent = totale();
-  let h = '';
-  SEQUENZE.forEach((q, i) => {
-    if (i === 0 || i === 6 || i === 10) h += `<h2>${q.sillabe.length} sillabe</h2>`;
-    const ok = aperta(i), best = Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0));
-    h += `<button class="seq" data-i="${i}" ${ok ? '' : 'disabled'}><span class="tessere">${q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('')}</span><span class="stelle">${ok ? stelle(best) : 'Chiusa'}</span></button>`;
-  });
-  $('lista').innerHTML = h;
-  mostra('scelta');
+  chiSono();
+  // Il prossimo ritmo da conquistare: il primo aperto che non ha ancora due stelle.
+  const migliore = i => Math.max(0, ...VELOCITA.map(v => ris(i, v)?.stelle || 0)), prossimo = SEQUENZE.findIndex((q, i) => aperta(i) && migliore(i) < 2);
+  $('lista').innerHTML = [2, 3, 4].map(n => {
+    const gruppo = SEQUENZE.map((q, i) => ({ q, i })).filter(x => x.q.sillabe.length === n), prese = gruppo.reduce((a, x) => a + migliore(x.i), 0);
+    return `<section><h2>${n} sillabe<span class="stelle">${prese}/${gruppo.length * 3}${stella(true)}</span></h2><div class="carte">${gruppo.map(({ q, i }) =>
+      `<button class="seq${i === prossimo ? ' prossimo' : ''}" data-i="${i}" ${aperta(i) ? '' : 'disabled'} aria-label="${q.nome}${aperta(i) ? `, ${migliore(i)} stelle su 3` : ', da aprire'}"><span class="bande n${n}">${q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('')}</span>${aperta(i) ? `<span class="stelle">${stelle(migliore(i))}</span>` : ''}</button>`).join('')}</div></section>`;
+  }).join('');
+  mostra('scelta'); scrollTo(0, 0);
+  if (prossimo >= 0) $('lista').querySelector('.prossimo').scrollIntoView({ block: 'nearest' });
 }
 function prepara(i) {
   scelta = i; if (!apertaV(i, bpm)) bpm = 70;
@@ -59,10 +71,11 @@ function prepara(i) {
   $('titoloSeq').innerHTML = q.sillabe.map(s => `<em class="${s}">${s}</em>`).join('');
   $('velocita').innerHTML = VELOCITA.map(v => {
     const ok = apertaV(i, v), r = ris(i, v);
-    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${NOMI[v]}</span><span class="stelle">${ok ? stelle(r?.stelle || 0) : 'Chiusa'}</span></button>`;
+    return `<button data-v="${v}" ${ok ? '' : 'disabled'} aria-pressed="${v === bpm}"><b>${v}</b><span>${NOMI[v]}</span>${ok ? `<span class="stelle">${stelle(r?.stelle || 0)}</span>` : ''}</button>`;
   }).join('');
+  $('gioca').style.setProperty('--b', 60 / bpm + 's'); // l'anello pulsa alla velocita' scelta
   const prossima = VELOCITA.find(v => !apertaV(i, v));
-  $('aiutoV').textContent = prossima ? `Fai una partita senza errori a ${prossima - 10} per aprire ${prossima}.` : 'Tutte le velocità sono aperte.';
+  $('aiutoV').textContent = prossima ? `Esegui un ritmo senza errori a ${prossima - 10} bpm per accedere alle velocità più alte.` : 'Tutte le velocità sono aperte.';
   $('aiutoV').className = '';
   mostra('pronti');
 }
@@ -270,9 +283,16 @@ function valuta(g) {
   return { perc, stelle: perc >= 90 ? 3 : perc >= 65 ? 2 : perc >= 50 ? 1 : 0, punti: Math.round(grezzi * VALORE[g.bpm]),
     pulita: conta('perfetto') + conta('buono') === N, perfetti: conta('perfetto'), buoni: conta('buono'), errori: N - conta('perfetto') - conta('buono') };
 }
+// Il totale sale contando, dal vecchio al nuovo.
+function sali(da, a) {
+  const inizio = performance.now(); chiSono(); $('guadagno').textContent = a > da ? `+${a - da}` : '';
+  if (a === da || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const passo = () => { const u = Math.min(1, (performance.now() - inizio - 300) / 900); $('totale').textContent = Math.round(da + (a - da) * Math.max(0, u)); if (u < 1 && schermo === 'esito') requestAnimationFrame(passo); };
+  $('totale').textContent = da; requestAnimationFrame(passo);
+}
 let ultima = null;
 function fine() {
-  const g = gara, r = valuta(g), k = g.seq.id + '-' + g.bpm, prima = dati.risultati[k];
+  const avevo = totale(), g = gara, r = valuta(g), k = g.seq.id + '-' + g.bpm, prima = dati.risultati[k];
   const primaAperta = scelta + 1 < SEQUENZE.length && aperta(scelta + 1), primaV = apertaV(scelta, g.bpm + 10);
   dati.risultati[k] = { stelle: Math.max(r.stelle, prima?.stelle || 0), punti: Math.max(r.punti, prima?.punti || 0), pulita: r.pulita || !!prima?.pulita };
   salva(); ultima = { g, r }; chiudi();
@@ -287,7 +307,7 @@ function fine() {
   }
   Orecchio.campioni = null;
   $('esitoStelle').innerHTML = stelle(r.stelle);
-  $('esitoPunti').textContent = r.punti + ' punti';
+  $('esitoPunti').textContent = r.punti + ' punti'; sali(avevo, totale());
   $('esitoConti').textContent = `${r.perfetti} perfetti, ${r.buoni} buoni, ${r.errori} da rifare`;
   const giuste = chi => g.note.filter(n => buona(n[chi])).length;
   $('esitoParti').hidden = !INSIEME;
@@ -352,7 +372,7 @@ $('velocita').onclick = e => { const b = e.target.closest('button'); if (b) { bp
 $('piuVeloce').onclick = () => { bpm += 10; gioca(); };
 $('successiva').onclick = () => prepara(scelta + 1);
 $('esci').onclick = () => { chiudi(); prepara(scelta); };
-for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco })[schermo]();
+for (const b of document.querySelectorAll('.indietro')) b.onclick = () => ({ scelta: () => mostra('inizio'), pronti: elenco, opzioni: () => mostra('inizio'), esito: elenco, chi: () => mostra('home') })[schermo]();
 $('apriOpzioni').onclick = () => { ritardoUI(); for (const k of ['mancino', 'tutto', 'prove']) $(k).checked = dati[k]; $('base').value = dati.base; $('volumeVoce').value = dati.volumeVoce; $('regTesto').textContent = ''; mostra('opzioni'); };
 for (const k of ['mancino', 'tutto', 'prove']) $(k).onchange = e => { dati[k] = e.target.checked; salva(); disponi(); };
 $('volumeVoce').onchange = e => { dati.volumeVoce = +e.target.value; salva(); };
@@ -366,8 +386,8 @@ function livello(n) {
   LIVELLO = n; VOCE = n !== 2; DITA = n !== 1; INSIEME = n === 3; carica();
   $('livello').textContent = ['Livello 1: Voce', 'Livello 2: Dita', 'Livello 3: Voce e dita'][n - 1];
   $('sottotitolo').textContent = INSIEME ? 'Di\' la sillaba e suonala con le dita, nello stesso momento. La voce non viene registrata.' : VOCE ? 'Di\' le quattro sillabe a tempo. Tocca i colori per sentirle. La voce non viene registrata.' : 'Suona le quattro sillabe a tempo con le dita. Tocca i colori per sentirli.';
-  $('istruzioni').textContent = INSIEME ? 'Quando la pallina tocca una sillaba, dilla forte e tocca il suo tasto insieme. Tieni il telefono vicino, senza cuffie.' : VOCE ? 'Ascolta la sequenza, conta con me, poi di\' forte ogni sillaba quando la pallina la tocca. Tieni il telefono vicino, senza cuffie.'
-    : 'Ascolta la sequenza, conta con me, poi tocca ogni tasto quando la pallina cade sulla sua sillaba.';
+  $('istruzioni').textContent = INSIEME ? 'Di\' forte la sillaba e tocca il suo tasto quando la pallina ci cade sopra. Tieni il telefono vicino, senza cuffie.' : VOCE ? 'Di\' forte la sillaba quando la pallina ci cade sopra. Tieni il telefono vicino, senza cuffie.'
+    : 'Tocca il tasto giusto quando la pallina cade sulla sua sillaba.';
   $('aiutoMisure').textContent = `Anticipo e ritardo di ogni ${VOCE ? 'sillaba' : 'tocco'} a fine partita`;
   for (const e of document.querySelectorAll('.soloDita')) e.hidden = !DITA;
   for (const e of document.querySelectorAll('.soloVoce')) e.hidden = !VOCE;
@@ -379,6 +399,8 @@ $('vaiVoce').onclick = () => { history.pushState(1, ''); livello(1); };
 $('vaiDita').onclick = () => { history.pushState(2, ''); livello(2); };
 $('vaiInsieme').onclick = () => { history.pushState(3, ''); livello(3); };
 $('altroLivello').onclick = () => { const n = LIVELLO + 1; history.replaceState(n, ''); livello(n); };
+$('io').onclick = () => { $('campoNome').value = nome; mostra('chi'); $('campoNome').focus(); };
+$('chi').onsubmit = e => { e.preventDefault(); nome = $('campoNome').value.trim(); try { localStorage.setItem('ritmo-nel-corpo-io', JSON.stringify({ nome })); } catch (x) {} $('campoNome').blur(); mostra('home'); };
 $('casa').onclick = () => history.state ? history.back() : mostra('home');
 addEventListener('popstate', e => { avvio = 0; chiudi(); e.state ? livello(e.state) : mostra('home'); });
 if (history.state) history.replaceState(null, '');

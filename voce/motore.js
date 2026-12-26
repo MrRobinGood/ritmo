@@ -12,7 +12,7 @@ const SEQUENZE = [
   'PUM TA CI', 'CI TA PUM', 'TA CI ZA', 'ZA CI TA',
   'PUM TA ZA CI', 'TA PUM CI ZA', 'CI ZA PUM TA', 'ZA CI TA PUM',
 ].map((nome, i) => ({ id: 's' + (i + 1), nome, sillabe: nome.split(' ') }));
-const VERSIONE = '0.06'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
+const VERSIONE = '0.07'; // sale di 0.01 a ogni pubblicazione: 0.99 diventa 1.00
 const VELOCITA = [70, 80, 90, 100, 110, 120];
 const RIPETIZIONI = 8;
 // Per usare suoni registrati: mettere i WAV accanto alla pagina e scrivere qui il nome del file.
@@ -44,7 +44,7 @@ const Motore = {
   // Con la levetta del silenzioso iPhone spegne Web Audio ma non i file audio:
   // un file muto in riproduzione tiene accesi anche i suoni del gioco.
   senzaSilenzioso() {
-    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.06'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
+    if (!this.muto) { this.muto = new Audio('silenzio.wav?v=0.07'); this.muto.loop = true; this.muto.setAttribute('playsinline', ''); }
     if (this.muto.paused) this.muto.play().catch(() => {});
   },
 
